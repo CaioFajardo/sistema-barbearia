@@ -5,6 +5,27 @@ export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 /** Chave do localStorage com o id da empresa ativa (gravada pelo EmpresaContext). */
 export const CHAVE_EMPRESA_ID = 'empresaId'
 
+// Avisos globais: o restante do app se inscreve sem que cada tela precise tratar.
+type Ouvinte<T> = (valor: T) => void
+
+function criarAviso<T>() {
+  const ouvintes = new Set<Ouvinte<T>>()
+  return {
+    emitir: (valor: T) => ouvintes.forEach((ouvinte) => ouvinte(valor)),
+    assinar: (ouvinte: Ouvinte<T>) => {
+      ouvintes.add(ouvinte)
+      return () => {
+        ouvintes.delete(ouvinte)
+      }
+    },
+  }
+}
+
+/** `null` quando a API está respondendo; caso contrário, o motivo. */
+export const avisoDeConexao = criarAviso<string | null>()
+/** A empresa enviada no header não existe mais ou foi inativada. */
+export const avisoDeEmpresaIndisponivel = criarAviso<{ empresaId: string; mensagem: string }>()
+
 export class ApiError extends Error {
   /** Código HTTP; 0 quando a API não respondeu. */
   status: number
@@ -72,11 +93,14 @@ async function requisitar<T>(metodo: string, caminho: string, dados?: unknown): 
       signal: AbortSignal.timeout(10_000),
     })
     texto = await resposta.text()
-  } catch {
-    throw new ApiError(
-      `Não foi possível conectar à API em ${API_URL}. Verifique se o back-end está rodando.`,
-      0,
-    )
+  } catch (erro) {
+    const demorou = erro instanceof DOMException && erro.name === 'TimeoutError'
+    const mensagem = demorou
+      ? 'A API demorou demais para responder.' +
+        (metodo === 'GET' ? '' : ' Confira se a alteração foi salva antes de repetir.')
+      : `Não foi possível conectar à API em ${API_URL}. Verifique se o back-end está rodando.`
+    avisoDeConexao.emitir(mensagem)
+    throw new ApiError(mensagem, 0)
   }
 
   let corpo: unknown = texto || null
@@ -87,8 +111,19 @@ async function requisitar<T>(metodo: string, caminho: string, dados?: unknown): 
   }
 
   if (!resposta.ok) {
-    throw new ApiError(extrairMensagem(corpo, resposta.status), resposta.status)
+    const mensagem = extrairMensagem(corpo, resposta.status)
+    // 503: a API respondeu, mas o banco de dados não.
+    avisoDeConexao.emitir(resposta.status === 503 ? mensagem : null)
+
+    const codigo = (corpo as { codigo?: string } | null)?.codigo
+    if (empresaId && codigo === 'EMPRESA_INDISPONIVEL') {
+      avisoDeEmpresaIndisponivel.emitir({ empresaId, mensagem })
+    }
+
+    throw new ApiError(mensagem, resposta.status)
   }
+
+  avisoDeConexao.emitir(null)
 
   return corpo as T
 }

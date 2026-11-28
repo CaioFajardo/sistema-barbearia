@@ -54,6 +54,19 @@ Regras para evitar conflitos:
 - Componentes novos usados por uma só tela ficam em `components/<tela>/`.
 - Dependência nova altera o `pnpm-lock.yaml`: combine com a equipe antes.
 
+## Isolamento entre barbearias
+
+Não há login. A empresa ativa vai no header `x-empresa-id`, e o isolamento depende de cada rota. Em toda rota nova:
+
+1. Receba a empresa com `@EmpresaId() empresaId: number` (nunca pelo corpo ou pela URL).
+2. Chame `empresas.validarEmpresaAtiva(empresaId)`.
+3. Filtre por `empresaId` toda consulta, alteração e exclusão, inclusive os ids relacionados (cliente, profissional, serviços).
+
+## Tratamento de erros
+
+- Back-end: lance as exceções do NestJS com mensagem em português. Erros do banco são convertidos em `common/erros.filter.ts`.
+- Front-end: mostre `mensagemDeErro(erro)` na tela. Aviso de API fora do ar, empresa inativa e erro de renderização já são tratados globalmente.
+
 ## Como usar a base no front-end
 
 ```ts

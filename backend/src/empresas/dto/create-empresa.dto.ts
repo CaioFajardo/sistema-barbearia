@@ -9,6 +9,11 @@ const aparar = ({ value }: { value: unknown }) => {
     return typeof value === 'string' ? value.trim() : value
 }
 
+// Campo opcional em branco é salvo como vazio (null), não como texto
+const apararOpcional = ({ value }: { value: unknown }) => {
+    return typeof value === 'string' ? value.trim() || null : value
+}
+
 export class CreateEmpresaDto {
     @Transform(aparar)
     @IsString({ message: 'Nome deve ser um texto' })
@@ -21,6 +26,7 @@ export class CreateEmpresaDto {
     })
     cnpj: string;
 
+    @Transform(apararOpcional)
     @IsOptional()
     @IsString({ message: 'Telefone deve ser um texto' })
     telefone?: string;
