@@ -1,6 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateAgendamentoDto } from './dto/create-agendamento.dto.js';
-import { UpdateStatusDto } from './dto/update-status.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { EmpresasService } from '../empresas/empresas.service.js';
 
@@ -96,21 +95,5 @@ export class AgendamentosService {
       },
       include: DETALHES
     });
-  }
-
-  findAll() {
-    return `This action returns all agendamentos`;
-  }
-
-  findOne(id: number) {
-    return `This action returns a #${id} agendamento`;
-  }
-
-  atualizarStatus(id: number, updateAgendamentoDto: UpdateStatusDto) {
-    return `This action updates a #${id} agendamento`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} agendamento`;
   }
 }

@@ -13,7 +13,7 @@ export class EmpresasService {
     })
 
     if (existeEmpresa) {
-      throw new ConflictException(" Já existe empresa com este CNPJ")
+      throw new ConflictException("Já existe empresa com este CNPJ")
     }
     return this.prisma.empresa.create({ data: dto })
   }

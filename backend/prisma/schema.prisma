@@ -56,6 +56,7 @@ model Servico {
   nome         String
   preco        Float
   duracaoMin   Int
+  ativo        Boolean              @default(true)
   empresa      Empresa?             @relation(fields: [empresaId], references: [id])
   empresaId    Int?
   agendamentos AgendamentoServico[]

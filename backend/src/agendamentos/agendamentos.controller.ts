@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+// Responsável: Pessoa 3 (Novo Agendamento).
+import { Controller, Post, Body } from '@nestjs/common';
 import { AgendamentosService } from './agendamentos.service.js';
 import { CreateAgendamentoDto } from './dto/create-agendamento.dto.js';
 import { EmpresaId } from '../common/empresa-id.decorator.js';
@@ -10,25 +11,5 @@ export class AgendamentosController {
   @Post()
   create(@EmpresaId() empresaId: number, @Body() dto: CreateAgendamentoDto) {
     return this.agendamentosService.create(empresaId, dto);
-  }
-
-  @Get()
-  findAll() {
-    return this.agendamentosService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.agendamentosService.findOne(+id);
-  }
-
-  // @Patch(':id')
-  // update(@Param('id') id: string, @Body() updateAgendamentoDto: UpdateAgendamentoDto) {
-  //   return this.agendamentosService.update(+id, updateAgendamentoDto);
-  // }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.agendamentosService.remove(+id);
   }
 }

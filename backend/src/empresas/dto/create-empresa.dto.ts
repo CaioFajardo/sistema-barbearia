@@ -5,9 +5,14 @@ const normalizarCnpj = ({ value }: { value: unknown }) => {
     return typeof value === 'string' ? value.replace(/[.\/-]/g, '').toUpperCase() : value
 }
 
+const aparar = ({ value }: { value: unknown }) => {
+    return typeof value === 'string' ? value.trim() : value
+}
+
 export class CreateEmpresaDto {
-    @IsString()
-    @IsNotEmpty()
+    @Transform(aparar)
+    @IsString({ message: 'Nome deve ser um texto' })
+    @IsNotEmpty({ message: 'Nome é obrigatório' })
     nome: string;
 
     @Transform(normalizarCnpj)
@@ -17,6 +22,6 @@ export class CreateEmpresaDto {
     cnpj: string;
 
     @IsOptional()
-    @IsString()
+    @IsString({ message: 'Telefone deve ser um texto' })
     telefone?: string;
 }
