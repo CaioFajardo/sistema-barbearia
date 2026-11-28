@@ -2,13 +2,13 @@ import { ChevronRight, Plus, Scissors, Store } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useEmpresa } from '../contexts/EmpresaContext'
-import { api, mensagemDeErro } from '../services/api'
+import { api, avisoDeConexao, mensagemDeErro } from '../services/api'
 import type { Empresa } from '../types'
 
 const FORMULARIO_VAZIO = { nome: '', cnpj: '', telefone: '' }
 
 export default function EmpresasPage() {
-  const { selecionarEmpresa } = useEmpresa()
+  const { aviso, selecionarEmpresa } = useEmpresa()
   const navigate = useNavigate()
 
   const [empresas, setEmpresas] = useState<Empresa[]>([])
@@ -34,6 +34,15 @@ export default function EmpresasPage() {
 
   useEffect(() => {
     carregar()
+  }, [carregar])
+
+  // Recarrega a lista sozinha quando a conexão volta.
+  useEffect(() => {
+    let estavaFora = false
+    return avisoDeConexao.assinar((motivo) => {
+      if (motivo === null && estavaFora) carregar()
+      estavaFora = motivo !== null
+    })
   }, [carregar])
 
   function tentarNovamente() {
@@ -75,6 +84,12 @@ export default function EmpresasPage() {
         </h1>
         <p className="mt-2 text-slate-600">Escolha a barbearia que você vai atender.</p>
       </header>
+
+      {aviso && (
+        <p className="alerta-erro mb-6" role="alert">
+          {aviso}
+        </p>
+      )}
 
       <div className="grid gap-8 md:grid-cols-[1fr_20rem]">
         <section>

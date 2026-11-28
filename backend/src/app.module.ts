@@ -4,6 +4,8 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
+import { ErrosFilter } from './common/erros.filter.js';
 import { EmpresasModule } from './empresas/empresas.module.js';
 import { ClientesModule } from './clientes/clientes.module.js';
 import { ProfissionaisModule } from './profissionais/profissionais.module.js';
@@ -32,7 +34,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AgendamentosModule
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_FILTER, useClass: ErrosFilter }],
 })
 
 

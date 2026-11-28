@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
-import { api, ApiError, CHAVE_EMPRESA_ID } from '../services/api'
+import { api, ApiError, avisoDeEmpresaIndisponivel, CHAVE_EMPRESA_ID } from '../services/api'
 import type { Empresa } from '../types'
 
 const CHAVE_EMPRESA = 'empresaAtiva'
 
 interface EmpresaContextValor {
   empresa: Empresa | null
+  /** Explica por que a seleção foi desfeita automaticamente. */
+  aviso: string
   selecionarEmpresa: (empresa: Empresa) => void
   limparEmpresa: () => void
 }
@@ -25,6 +27,7 @@ function lerEmpresaSalva(): Empresa | null {
 
 export function EmpresaProvider({ children }: { children: ReactNode }) {
   const [empresa, setEmpresa] = useState<Empresa | null>(lerEmpresaSalva)
+  const [aviso, setAviso] = useState('')
 
   // Grava no localStorage antes de atualizar a tela, para a próxima
   // requisição já sair com o header da empresa certa.
@@ -32,6 +35,7 @@ export function EmpresaProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(CHAVE_EMPRESA_ID, String(nova.id))
     localStorage.setItem(CHAVE_EMPRESA, JSON.stringify(nova))
     setEmpresa(nova)
+    setAviso('')
   }, [])
 
   const limparEmpresa = useCallback(() => {
@@ -39,6 +43,18 @@ export function EmpresaProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(CHAVE_EMPRESA)
     setEmpresa(null)
   }, [])
+
+  // Qualquer requisição pode descobrir que a empresa deixou de valer.
+  useEffect(
+    () =>
+      avisoDeEmpresaIndisponivel.assinar(({ empresaId, mensagem }) => {
+        // Ignora respostas atrasadas de uma empresa que já foi trocada.
+        if (localStorage.getItem(CHAVE_EMPRESA_ID) !== empresaId) return
+        limparEmpresa()
+        setAviso(`${mensagem}. Selecione outra empresa.`)
+      }),
+    [limparEmpresa],
+  )
 
   // Se a empresa for trocada em outra aba, esta aba acompanha.
   useEffect(() => {
@@ -63,12 +79,19 @@ export function EmpresaProvider({ children }: { children: ReactNode }) {
       .get<Empresa>(`/empresas/${empresaId}`)
       .then((atual) => {
         if (desatualizado()) return
-        if (atual.ativa) selecionarEmpresa(atual)
-        else limparEmpresa()
+        if (atual.ativa) {
+          selecionarEmpresa(atual)
+        } else {
+          limparEmpresa()
+          setAviso('Empresa inativa. Selecione outra empresa.')
+        }
       })
       .catch((erro) => {
         // Com a API fora do ar, mantém a seleção.
-        if (!desatualizado() && erro instanceof ApiError && erro.status === 404) limparEmpresa()
+        if (!desatualizado() && erro instanceof ApiError && erro.status === 404) {
+          limparEmpresa()
+          setAviso('Empresa não encontrada. Selecione outra empresa.')
+        }
       })
 
     return () => {
@@ -77,7 +100,7 @@ export function EmpresaProvider({ children }: { children: ReactNode }) {
   }, [empresaId, selecionarEmpresa, limparEmpresa])
 
   return (
-    <EmpresaContext.Provider value={{ empresa, selecionarEmpresa, limparEmpresa }}>
+    <EmpresaContext.Provider value={{ empresa, aviso, selecionarEmpresa, limparEmpresa }}>
       {children}
     </EmpresaContext.Provider>
   )

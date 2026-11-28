@@ -7,8 +7,9 @@ import {
   UserRound,
   Users,
 } from 'lucide-react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useEmpresa } from '../contexts/EmpresaContext'
+import ErroInesperado from './ErroInesperado'
 
 const LINKS = [
   { para: '/dashboard', texto: 'Dashboard', Icone: LayoutDashboard },
@@ -21,6 +22,7 @@ const LINKS = [
 export default function Layout() {
   const { empresa, limparEmpresa } = useEmpresa()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
 
   function alterarEmpresa() {
     limparEmpresa()
@@ -66,7 +68,10 @@ export default function Layout() {
 
       <main className="ml-64 p-8">
         {/* A key recria a tela (e recarrega os dados) quando a empresa muda. */}
-        <Outlet key={empresa?.id} />
+        {/* Um erro em uma tela não derruba o menu; trocar de rota limpa o erro. */}
+        <ErroInesperado key={`${empresa?.id}${pathname}`}>
+          <Outlet />
+        </ErroInesperado>
       </main>
     </div>
   )
