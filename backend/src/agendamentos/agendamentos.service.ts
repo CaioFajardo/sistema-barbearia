@@ -60,6 +60,13 @@ export class AgendamentosService {
       throw new NotFoundException("Serviço não encontrado nesta empresa")
     }
 
+    const inativos = servicos.filter((s) => !s.ativo)
+    if (inativos.length > 0) {
+      throw new BadRequestException(
+        `Serviço inativo não pode ser agendado: ${inativos.map((s) => s.nome).join(', ')}`
+      )
+    }
+
     const duracaoTotal = servicos.reduce((soma, s) => soma + s.duracaoMin, 0)
     const fim = new Date(inicio.getTime() + duracaoTotal * 60_000)
 

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, ParseIntPipe } from '@nestjs/common';
 import { ServicosService } from './servicos.service.js';
 import { CreateServicoDto } from './dto/create-servico.dto.js';
 import { UpdateServicoDto } from './dto/update-servico.dto.js';
@@ -19,8 +19,9 @@ export class ServicosController {
   @Get()
   findAll(
     @EmpresaId() empresaId: number,
+    @Query('ativos') ativos?: string,
   ) {
-    return this.servicosService.findAll(empresaId);
+    return this.servicosService.findAll(empresaId, ativos === 'true');
   }
 
   @Get(':id')
