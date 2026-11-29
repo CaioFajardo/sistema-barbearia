@@ -1,15 +1,15 @@
 // Responsável: Pessoa 5
-import EmConstrucao from '../components/EmConstrucao'
+import TelaDeCadastro from '../components/cadastros/TelaDeCadastro'
+import type { Profissional } from '../types'
 
 export default function ProfissionaisPage() {
   return (
-    <EmConstrucao
+    <TelaDeCadastro<Profissional>
       titulo="Profissionais"
-      responsavel="Pessoa 5"
-      tarefas={[
-        'Cadastrar e editar profissionais.',
-        'Inativar com ativo: false, preservando o histórico.',
-      ]}
+      singular="profissional"
+      recurso="/profissionais"
+      campos={[{ nome: 'nome', rotulo: 'Nome', input: { maxLength: 191 } }]}
+      avisoDeInativacao="O profissional deixa de receber novos agendamentos. Os já marcados e o histórico são mantidos."
     />
   )
 }

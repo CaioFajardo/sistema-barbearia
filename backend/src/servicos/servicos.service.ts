@@ -18,11 +18,11 @@ export class ServicosService {
     })
   }
 
-  async findAll(empresaId: number,) {
+  async findAll(empresaId: number, ativos: boolean) {
     await this.empresas.validarEmpresaAtiva(empresaId)
 
     return this.prisma.servico.findMany({
-      where: { empresaId },
+      where: { empresaId, ativo: ativos ? true : undefined },
       orderBy: { nome: 'asc' }
     })
   }
@@ -60,7 +60,7 @@ export class ServicosService {
     })
 
     if (usos > 0) {
-      throw new ConflictException('Serviço já utilizado em agendamentos e não pode ser excluído')
+      throw new ConflictException('Serviço já utilizado em agendamentos. Desative-o com PATCH { ativo: false }')
     }
 
     return this.prisma.servico.delete({
