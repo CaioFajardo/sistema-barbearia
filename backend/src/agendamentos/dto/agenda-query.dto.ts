@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayNotEmpty, ArrayUnique, IsArray, IsDateString, IsInt, Matches, Max, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsInt, Matches, Max, Min } from 'class-validator';
 
 const MAIOR_ID = 2_147_483_647;
 
@@ -19,8 +19,8 @@ export class AgendaQueryDto {
   @Type(() => Number)
   @Transform(({ value }) => (typeof value === 'number' ? [value] : value))
   @IsArray()
-  @ArrayNotEmpty()
-  @ArrayUnique()
+  @ArrayMinSize(1, { message: 'Selecione um serviço.' })
+  @ArrayMaxSize(1, { message: 'Selecione apenas um serviço.' })
   @IsInt({ each: true })
   @Min(1, { each: true })
   @Max(MAIOR_ID, { each: true })

@@ -18,18 +18,29 @@ const DETALHES = {
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
 const FUSO_BRASILIA = -3 * HORA;
-const PASSO_HORARIOS = 15 * MINUTO;
+const INTERVALO_ENTRE_ATENDIMENTOS = MINUTO;
 
 export interface Periodo {
   inicio: Date;
   fim: Date;
 }
 
-function expedienteDe(data: string): Periodo {
-  const meiaNoite = Date.parse(`${data}T00:00:00Z`) - FUSO_BRASILIA;
+function expedienteDe(data: string): Periodo | null {
+  const dataUtc = new Date(`${data}T00:00:00Z`);
+  const diaDaSemana = dataUtc.getUTCDay();
+  if (diaDaSemana === 0) return null;
+
+  const meiaNoite = dataUtc.getTime() - FUSO_BRASILIA;
   return {
     inicio: new Date(meiaNoite + 8 * HORA),
-    fim: new Date(meiaNoite + 18 * HORA),
+    fim: new Date(meiaNoite + (diaDaSemana === 6 ? 12 : 18) * HORA),
+  };
+}
+
+function periodoComIntervalo({ inicio, fim }: Periodo): Periodo {
+  return {
+    inicio: new Date(inicio.getTime() - INTERVALO_ENTRE_ATENDIMENTOS),
+    fim: new Date(fim.getTime() + INTERVALO_ENTRE_ATENDIMENTOS),
   };
 }
 
@@ -38,12 +49,13 @@ function haSobreposicao(a: Periodo, b: Periodo) {
 }
 
 function agendamentosNoPeriodo(empresaId: number, profissionalId: number, periodo: Periodo) {
+  const { inicio, fim } = periodoComIntervalo(periodo);
   return {
     empresaId,
     profissionalId,
     status: 'AGENDADO',
-    inicio: { lt: periodo.fim },
-    fim: { gt: periodo.inicio },
+    inicio: { lt: fim },
+    fim: { gt: inicio },
   } satisfies Prisma.AgendamentoWhereInput;
 }
 
@@ -57,9 +69,11 @@ export class AgendamentosService {
   async disponibilidade(empresaId: number, dto: AgendaQueryDto) {
     await this.empresas.validarEmpresaAtiva(empresaId);
     await this.validarProfissional(this.prisma, empresaId, dto.profissionalId);
-    const { precoTotal, duracaoTotal } = await this.calcularTotais(this.prisma, empresaId, dto.servicoIds);
+    const servico = await this.buscarServico(this.prisma, empresaId, dto.servicoIds[0]);
+    const { preco: precoTotal, duracaoMin: duracaoTotal } = servico;
 
     const expediente = expedienteDe(dto.data);
+    if (!expediente) return { precoTotal, duracaoTotal, horarios: [] };
     const abertura = expediente.inicio.getTime();
     const fechamento = expediente.fim.getTime();
     const duracao = duracaoTotal * MINUTO;
@@ -70,10 +84,11 @@ export class AgendamentosService {
 
     const horarios: Periodo[] = [];
     const agora = Date.now();
-    for (let instante = abertura; instante + duracao <= fechamento; instante += PASSO_HORARIOS) {
+    for (let instante = abertura; instante + duracao <= fechamento; instante += MINUTO) {
       if (instante <= agora) continue;
       const periodo = { inicio: new Date(instante), fim: new Date(instante + duracao) };
-      if (!ocupados.some((ocupado) => haSobreposicao(periodo, ocupado))) {
+      const periodoComFolga = periodoComIntervalo(periodo);
+      if (!ocupados.some((ocupado) => haSobreposicao(periodoComFolga, ocupado))) {
         horarios.push(periodo);
       }
     }
@@ -108,12 +123,18 @@ export class AgendamentosService {
         throw new NotFoundException('Cliente não encontrado nesta empresa');
       }
 
-      const { servicos, precoTotal, duracaoTotal } = await this.calcularTotais(tx, empresaId, dto.servicoIds);
+      const servico = await this.buscarServico(tx, empresaId, dto.servicoIds[0]);
+      const { preco: precoTotal, duracaoMin: duracaoTotal } = servico;
       const fim = new Date(inicio.getTime() + duracaoTotal * MINUTO);
       const data = new Date(inicio.getTime() + FUSO_BRASILIA).toISOString().slice(0, 10);
       const expediente = expedienteDe(data);
+      if (!expediente) {
+        throw new BadRequestException('A agenda fica fechada aos domingos.');
+      }
       if (inicio < expediente.inicio || fim > expediente.fim) {
-        throw new BadRequestException('O atendimento precisa caber no expediente das 8h às 18h (Brasília).');
+        throw new BadRequestException(
+          'O atendimento precisa caber no expediente: de segunda a sexta, das 8h às 18h, e aos sábados, das 8h às 12h (Brasília).',
+        );
       }
 
       const conflito = await tx.agendamento.findFirst({
@@ -132,10 +153,7 @@ export class AgendamentosService {
           clienteId: cliente.id,
           profissionalId: dto.profissionalId,
           servicos: {
-            create: servicos.map((servico) => ({
-              servicoId: servico.id,
-              precoCobrado: servico.preco,
-            })),
+            create: { servicoId: servico.id, precoCobrado: precoTotal },
           },
         },
         include: DETALHES,
@@ -157,22 +175,14 @@ export class AgendamentosService {
     }
   }
 
-  private async calcularTotais(db: Prisma.TransactionClient, empresaId: number, servicoIds: number[]) {
-    const servicos = await db.servico.findMany({
-      where: { empresaId, id: { in: servicoIds } },
-    });
-    if (servicos.length !== servicoIds.length) {
+  private async buscarServico(db: Prisma.TransactionClient, empresaId: number, servicoId: number) {
+    const servico = await db.servico.findFirst({ where: { empresaId, id: servicoId } });
+    if (!servico) {
       throw new NotFoundException('Serviço não encontrado nesta empresa');
     }
-    const inativos = servicos.filter((servico) => !servico.ativo);
-    if (inativos.length > 0) {
-      throw new BadRequestException(
-        `Serviço inativo não pode ser agendado: ${inativos.map((servico) => servico.nome).join(', ')}`,
-      );
+    if (!servico.ativo) {
+      throw new BadRequestException(`Serviço inativo não pode ser agendado: ${servico.nome}`);
     }
-
-    const precoTotal = servicos.reduce((centavos, servico) => centavos + Math.round(servico.preco * 100), 0) / 100;
-    const duracaoTotal = servicos.reduce((minutos, servico) => minutos + servico.duracaoMin, 0);
-    return { servicos, precoTotal, duracaoTotal };
+    return servico;
   }
 }
