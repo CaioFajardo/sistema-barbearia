@@ -1,4 +1,4 @@
-import { ArrayNotEmpty, ArrayUnique, IsArray, IsDateString, IsInt } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsInt, Max, Min } from "class-validator";
 
 export class CreateAgendamentoDto {
     @IsInt()
@@ -11,8 +11,10 @@ export class CreateAgendamentoDto {
     inicio: string;
 
     @IsArray()
-    @ArrayNotEmpty()
-    @ArrayUnique()
+    @ArrayMinSize(1, { message: 'Selecione um serviço.' })
+    @ArrayMaxSize(1, { message: 'Selecione apenas um serviço.' })
     @IsInt({ each: true })
+    @Min(1, { each: true })
+    @Max(2_147_483_647, { each: true })
     servicoIds: number[];
 }
