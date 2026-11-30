@@ -144,6 +144,33 @@ describe('Novo agendamento (e2e)', () => {
     await confirmar(dados, '15:00').expect(201);
   });
 
+  it('grava uma única reserva quando três clientes disputam o mesmo horário', async () => {
+    const dados = await criarEmpresa();
+    const outrosClientes = await Promise.all(
+      ['32987654322', '32987654323'].map((telefone) =>
+        prisma.cliente.create({
+          data: { empresaId: dados.empresaId, nome: 'Cliente concorrente', telefone },
+        }),
+      ),
+    );
+    const clientes = [dados.clienteId, ...outrosClientes.map(({ id }) => id)];
+    const inicio = horario('11:00');
+    const agenda = await consultar(dados).expect(200);
+    expect(agenda.body.horarios).toContainEqual({ inicio, fim: horario('11:40') });
+
+    const respostas = await Promise.all(
+      clientes.map((clienteId) => confirmar({ ...dados, clienteId }, '11:00')),
+    );
+    expect(respostas.map(({ status }) => status).sort()).toEqual([201, 409, 409]);
+
+    const vencedora = respostas.find(({ status }) => status === 201);
+    const reservas = await prisma.agendamento.findMany({
+      where: { empresaId: dados.empresaId, profissionalId: dados.profissionalId, inicio },
+      select: { id: true, clienteId: true },
+    });
+    expect(reservas).toEqual([{ id: vencedora?.body.id, clienteId: vencedora?.body.clienteId }]);
+  });
+
   it('isola clientes, profissionais, serviços e reservas por empresa ativa', async () => {
     const a = await criarEmpresa();
     const b = await criarEmpresa();
