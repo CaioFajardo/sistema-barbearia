@@ -37,6 +37,11 @@ function expedienteDe(data: string): Periodo | null {
   };
 }
 
+/**
+ * A consulta e a confirmação reservam um minuto entre atendimentos do mesmo
+ * profissional. Um corte das 13h às 13h40 permite o próximo início às 13h41.
+ * O intervalo vale antes e depois para manter a mesma regra em qualquer ordem de reserva.
+ */
 function periodoComIntervalo({ inicio, fim }: Periodo): Periodo {
   return {
     inicio: new Date(inicio.getTime() - INTERVALO_ENTRE_ATENDIMENTOS),
