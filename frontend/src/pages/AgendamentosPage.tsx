@@ -1,3 +1,4 @@
+import { CalendarDays } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import ModalNovoCliente, { formatarTelefone } from '../components/ModalNovoCliente'
 import { useEmpresa } from '../contexts/EmpresaContext'
@@ -28,6 +29,20 @@ const dataHoraLocal = new Intl.DateTimeFormat('pt-BR', {
   timeStyle: 'short',
 })
 
+function dataBrasileira(dataIso: string) {
+  return dataIso.split('-').reverse().join('/')
+}
+
+function dataDaConsulta(dataBrasileira: string) {
+  const formato = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataBrasileira)
+  if (!formato) return ''
+
+  const [, dia, mes, ano] = formato
+  const iso = `${ano}-${mes}-${dia}`
+  const data = new Date(`${iso}T00:00:00Z`)
+  return Number.isFinite(data.getTime()) && data.toISOString().slice(0, 10) === iso ? iso : ''
+}
+
 export default function AgendamentosPage() {
   const { empresa } = useEmpresa()
   return empresa && <FormularioAgendamento key={empresa.id} />
@@ -43,7 +58,7 @@ function FormularioAgendamento() {
   const [profissionalId, setProfissionalId] = useState('')
   const [servicoIds, setServicoIds] = useState<number[]>([])
   const [hoje] = useState(() => dataLocal.format(new Date()))
-  const [data, setData] = useState(hoje)
+  const [dataDigitada, setDataDigitada] = useState(() => dataBrasileira(hoje))
   const [inicio, setInicio] = useState('')
   const [versaoConsulta, setVersaoConsulta] = useState(0)
   const [resultado, setResultado] = useState<{ chave: string; consulta: Consulta }>()
@@ -51,9 +66,13 @@ function FormularioAgendamento() {
   const [erroConfirmacao, setErroConfirmacao] = useState('')
   const [confirmado, setConfirmado] = useState<Agendamento>()
 
+  const data = dataDaConsulta(dataDigitada)
+  const erroData = data && data < hoje
+    ? 'Escolha a data de hoje ou uma data futura.'
+    : dataDigitada.length === 10 && !data ? 'Informe uma data válida.' : ''
   const parametros = new URLSearchParams({ profissionalId, data })
   servicoIds.forEach((id) => parametros.append('servicoIds', String(id)))
-  const consultaUrl = profissionalId && servicoIds.length && data
+  const consultaUrl = profissionalId && servicoIds.length && data && !erroData
     ? `/agendamentos/disponibilidade?${parametros}`
     : ''
   const chave = `${consultaUrl}#${versaoConsulta}`
@@ -86,6 +105,14 @@ function FormularioAgendamento() {
     })
     return () => { atual = false }
   }, [consultaUrl, chave])
+
+  function alterarData(valor: string) {
+    const digitos = valor.replace(/\D/g, '').slice(0, 8)
+    const partes = [digitos.slice(0, 2), digitos.slice(2, 4), digitos.slice(4)]
+    setDataDigitada(partes.filter(Boolean).join('/'))
+    setErroConfirmacao('')
+    setVersaoConsulta((versao) => versao + 1)
+  }
 
   function atualizarAgenda() {
     setInicio('')
@@ -193,12 +220,30 @@ function FormularioAgendamento() {
               </div>
               <div>
                 <label htmlFor="data-agendamento" className="rotulo">Data</label>
-                <input required id="data-agendamento" className="campo" type="date"
-                  value={data} min={hoje} onChange={(e) => {
-                    setErroConfirmacao('')
-                    setData(e.target.value)
-                    setVersaoConsulta((versao) => versao + 1)
-                  }} />
+                <div className="relative">
+                  <input required id="data-agendamento" className="campo pr-12" type="text"
+                    inputMode="numeric" placeholder="DD/MM/AAAA" aria-invalid={Boolean(erroData)}
+                    aria-describedby={erroData ? 'erro-data-agendamento' : undefined}
+                    value={dataDigitada} onChange={(e) => alterarData(e.target.value)} />
+                  <div className="absolute inset-y-1 right-1 flex w-10 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 focus-within:ring-2 focus-within:ring-slate-700">
+                    <CalendarDays size={17} aria-hidden="true" />
+                    <input type="date" aria-label="Escolher data no calendário" min={hoje}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      value={data && !erroData ? data : ''}
+                      onClick={(e) => {
+                        if (!e.currentTarget.showPicker) return
+                        e.preventDefault()
+                        e.currentTarget.showPicker()
+                      }}
+                      onKeyDown={(e) => {
+                        if ((e.key !== 'Enter' && e.key !== ' ') || !e.currentTarget.showPicker) return
+                        e.preventDefault()
+                        e.currentTarget.showPicker()
+                      }}
+                      onChange={(e) => alterarData(dataBrasileira(e.target.value))} />
+                  </div>
+                </div>
+                {erroData && <p id="erro-data-agendamento" className="mt-1 text-sm text-red-700">{erroData}</p>}
               </div>
             </div>
 
