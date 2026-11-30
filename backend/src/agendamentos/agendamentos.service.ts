@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { AgendaQueryDto } from './dto/agenda-query.dto.js';
 import { CreateAgendamentoDto } from './dto/create-agendamento.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { EmpresasService } from '../empresas/empresas.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 
 const DETALHES = {
   cliente: { select: { id: true, nome: true, telefone: true } },
@@ -9,98 +11,157 @@ const DETALHES = {
   servicos: {
     include: {
       servico: { select: { id: true, nome: true, duracaoMin: true } },
-    }
-  }
+    },
+  },
+};
 
+const MINUTO = 60_000;
+const PASSO_HORARIOS = 15 * MINUTO;
+
+export interface Periodo {
+  inicio: Date;
+  fim: Date;
 }
 
-const hora = (d: Date) =>
-  d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+function haSobreposicao(a: Periodo, b: Periodo) {
+  return a.inicio < b.fim && a.fim > b.inicio;
+}
+
+function agendamentosNoPeriodo(empresaId: number, profissionalId: number, periodo: Periodo) {
+  return {
+    empresaId,
+    profissionalId,
+    status: 'AGENDADO',
+    inicio: { lt: periodo.fim },
+    fim: { gt: periodo.inicio },
+  } satisfies Prisma.AgendamentoWhereInput;
+}
 
 @Injectable()
 export class AgendamentosService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly empresas: EmpresasService
-  ) { }
+    private readonly empresas: EmpresasService,
+  ) {}
+
+  async disponibilidade(empresaId: number, dto: AgendaQueryDto) {
+    await this.empresas.validarEmpresaAtiva(empresaId);
+    await this.validarProfissional(this.prisma, empresaId, dto.profissionalId);
+    const { precoTotal, duracaoTotal } = await this.calcularTotais(this.prisma, empresaId, dto.servicoIds);
+
+    // As datas da agenda são dias civis de Brasília (UTC−03:00).
+    const inicioDia = new Date(`${dto.data}T00:00:00-03:00`).getTime();
+    const fimDia = inicioDia + 24 * 60 * MINUTO;
+    const duracao = duracaoTotal * MINUTO;
+    // O dia delimita os inícios. Consulte também a ocupação após a meia-noite
+    // para verificar a duração inteira de atendimentos que atravessam o dia.
+    const ocupados = await this.prisma.agendamento.findMany({
+      where: agendamentosNoPeriodo(empresaId, dto.profissionalId, {
+        inicio: new Date(inicioDia),
+        fim: new Date(fimDia - PASSO_HORARIOS + duracao),
+      }),
+      select: { inicio: true, fim: true },
+    });
+
+    const horarios: Periodo[] = [];
+    const agora = Date.now();
+    for (let instante = inicioDia; instante < fimDia; instante += PASSO_HORARIOS) {
+      if (instante <= agora) continue;
+      const periodo = { inicio: new Date(instante), fim: new Date(instante + duracao) };
+      if (!ocupados.some((ocupado) => haSobreposicao(periodo, ocupado))) {
+        horarios.push(periodo);
+      }
+    }
+
+    return { precoTotal, duracaoTotal, horarios };
+  }
 
   async create(empresaId: number, dto: CreateAgendamentoDto) {
-    await this.empresas.validarEmpresaAtiva(empresaId)
-
-    const inicio = new Date(dto.inicio)
-    if (inicio <= new Date()) {
-      throw new BadRequestException('Não é possível agendar numa data antiga')
+    await this.empresas.validarEmpresaAtiva(empresaId);
+    const inicio = new Date(dto.inicio);
+    if (!Number.isFinite(inicio.getTime()) || inicio <= new Date()) {
+      throw new BadRequestException('Escolha um horário futuro para o agendamento.');
     }
 
-    const cliente = await this.prisma.cliente.findFirst({
-      where: { empresaId, id: dto.clienteId }
-    })
+    return this.prisma.$transaction(async (tx) => {
+      // Serializa confirmações para o mesmo profissional até o commit.
+      const profissionais = await tx.$queryRaw<{ id: number }[]>`
+        SELECT id FROM profissionais
+        WHERE id = ${dto.profissionalId} AND empresaId = ${empresaId}
+        FOR UPDATE
+      `;
+      if (profissionais.length === 0) {
+        throw new NotFoundException('Profissional não encontrado nesta empresa');
+      }
+      await this.validarProfissional(tx, empresaId, dto.profissionalId);
 
-    if (!cliente) {
-      throw new NotFoundException("Cliente não encontrado nesta empresa")
-    }
+      const cliente = await tx.cliente.findFirst({
+        where: { id: dto.clienteId, empresaId },
+        select: { id: true },
+      });
+      if (!cliente) {
+        throw new NotFoundException('Cliente não encontrado nesta empresa');
+      }
 
-    const profissional = await this.prisma.profissional.findFirst({
-      where: { id: dto.profissionalId, empresaId }
-    })
+      const { servicos, precoTotal, duracaoTotal } = await this.calcularTotais(tx, empresaId, dto.servicoIds);
+      const fim = new Date(inicio.getTime() + duracaoTotal * MINUTO);
+      const conflito = await tx.agendamento.findFirst({
+        where: agendamentosNoPeriodo(empresaId, dto.profissionalId, { inicio, fim }),
+        select: { id: true },
+      });
+      if (conflito || inicio <= new Date()) {
+        throw new ConflictException('O horário escolhido ficou indisponível. Escolha outro horário.');
+      }
 
+      const agendamento = await tx.agendamento.create({
+        data: {
+          inicio,
+          fim,
+          empresaId,
+          clienteId: cliente.id,
+          profissionalId: dto.profissionalId,
+          servicos: {
+            create: servicos.map((servico) => ({
+              servicoId: servico.id,
+              precoCobrado: servico.preco,
+            })),
+          },
+        },
+        include: DETALHES,
+      });
+      return { ...agendamento, precoTotal, duracaoTotal };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  }
+
+  private async validarProfissional(db: Prisma.TransactionClient, empresaId: number, profissionalId: number) {
+    const profissional = await db.profissional.findFirst({
+      where: { id: profissionalId, empresaId },
+      select: { ativo: true },
+    });
     if (!profissional) {
-      throw new NotFoundException("Profissional não encontrado nesta empresa")
+      throw new NotFoundException('Profissional não encontrado nesta empresa');
     }
-
     if (!profissional.ativo) {
-      throw new NotFoundException("Profissional inativo não recebe agendamentos")
+      throw new NotFoundException('Profissional inativo não recebe agendamentos');
     }
+  }
 
-    const servicos = await this.prisma.servico.findMany({
-      where: { empresaId, id: { in: dto.servicoIds } }
-    })
-
-    if (servicos.length !== dto.servicoIds.length) {
-      throw new NotFoundException("Serviço não encontrado nesta empresa")
+  private async calcularTotais(db: Prisma.TransactionClient, empresaId: number, servicoIds: number[]) {
+    const servicos = await db.servico.findMany({
+      where: { empresaId, id: { in: servicoIds } },
+    });
+    if (servicos.length !== servicoIds.length) {
+      throw new NotFoundException('Serviço não encontrado nesta empresa');
     }
-
-    const inativos = servicos.filter((s) => !s.ativo)
+    const inativos = servicos.filter((servico) => !servico.ativo);
     if (inativos.length > 0) {
       throw new BadRequestException(
-        `Serviço inativo não pode ser agendado: ${inativos.map((s) => s.nome).join(', ')}`
-      )
+        `Serviço inativo não pode ser agendado: ${inativos.map((servico) => servico.nome).join(', ')}`,
+      );
     }
 
-    const duracaoTotal = servicos.reduce((soma, s) => soma + s.duracaoMin, 0)
-    const fim = new Date(inicio.getTime() + duracaoTotal * 60_000)
-
-    const conflito = await this.prisma.agendamento.findFirst({
-      where: {
-        empresaId,
-        profissionalId: dto.profissionalId,
-        status: 'AGENDADO',
-        inicio: { lt: fim },
-        fim: { gt: inicio }
-      }
-    })
-
-    if (conflito) {
-      throw new ConflictException(
-        `${profissional.nome} já tem atendimento das ` + `${hora(conflito.inicio)} às ${hora(conflito.fim)}`
-      )
-    }
-
-    return this.prisma.agendamento.create({
-      data: {
-        inicio,
-        fim,
-        empresaId,
-        clienteId: dto.clienteId,
-        profissionalId: dto.profissionalId,
-        servicos: {
-          create: servicos.map((s) => ({
-            servicoId: s.id,
-            precoCobrado: s.preco
-          }))
-        }
-      },
-      include: DETALHES
-    });
+    const precoTotal = servicos.reduce((centavos, servico) => centavos + Math.round(servico.preco * 100), 0) / 100;
+    const duracaoTotal = servicos.reduce((minutos, servico) => minutos + servico.duracaoMin, 0);
+    return { servicos, precoTotal, duracaoTotal };
   }
 }
