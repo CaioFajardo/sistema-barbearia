@@ -222,7 +222,7 @@ function FormularioAgendamento() {
             </fieldset>
 
             <div>
-              <label htmlFor="horario" className="rotulo">Horário livre (Brasília)</label>
+              <label htmlFor="horario" className="rotulo">Horário livre (8h às 18h, Brasília)</label>
               <select id="horario" required className="campo" value={horarioValido ? inicio : ''}
                 disabled={!consulta?.dados?.horarios.length} onChange={(e) => {
                   setErroConfirmacao('')

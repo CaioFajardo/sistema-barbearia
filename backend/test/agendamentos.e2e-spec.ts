@@ -112,6 +112,20 @@ describe('Novo agendamento (e2e)', () => {
     expect(agendaAtual.body.horarios).toContainEqual({ inicio: horario('10:00'), fim: horario('10:40') });
   });
 
+  it('oferece e confirma apenas atendimentos que cabem das 8h às 18h', async () => {
+    const empresa = await criarEmpresa();
+    const dados = { ...empresa, servicoIds: [empresa.servicoIds[0]] };
+    const { body } = await consultar(dados).expect(200);
+    expect(body.horarios[0]).toEqual({ inicio: horario('08:00'), fim: horario('08:30') });
+    expect(body.horarios.at(-1)).toEqual({ inicio: horario('17:30'), fim: horario('18:00') });
+
+    await confirmar(dados, '07:45').expect(400);
+    await confirmar(dados, '17:45').expect(400);
+    await confirmar(dados, '18:00').expect(400);
+    await confirmar(dados, '08:00').expect(201);
+    await confirmar(dados, '17:30').expect(201);
+  });
+
   it('só confirma um dos períodos concorrentes e permite escolher outro horário', async () => {
     const dados = await criarEmpresa();
     const consulta = await consultar(dados).expect(200);

@@ -16,11 +16,21 @@ const DETALHES = {
 };
 
 const MINUTO = 60_000;
+const HORA = 60 * MINUTO;
+const FUSO_BRASILIA = -3 * HORA;
 const PASSO_HORARIOS = 15 * MINUTO;
 
 export interface Periodo {
   inicio: Date;
   fim: Date;
+}
+
+function expedienteDe(data: string): Periodo {
+  const meiaNoite = Date.parse(`${data}T00:00:00Z`) - FUSO_BRASILIA;
+  return {
+    inicio: new Date(meiaNoite + 8 * HORA),
+    fim: new Date(meiaNoite + 18 * HORA),
+  };
 }
 
 function haSobreposicao(a: Periodo, b: Periodo) {
@@ -49,23 +59,18 @@ export class AgendamentosService {
     await this.validarProfissional(this.prisma, empresaId, dto.profissionalId);
     const { precoTotal, duracaoTotal } = await this.calcularTotais(this.prisma, empresaId, dto.servicoIds);
 
-    // As datas da agenda são dias civis de Brasília (UTC−03:00).
-    const inicioDia = new Date(`${dto.data}T00:00:00-03:00`).getTime();
-    const fimDia = inicioDia + 24 * 60 * MINUTO;
+    const expediente = expedienteDe(dto.data);
+    const abertura = expediente.inicio.getTime();
+    const fechamento = expediente.fim.getTime();
     const duracao = duracaoTotal * MINUTO;
-    // O dia delimita os inícios. Consulte também a ocupação após a meia-noite
-    // para verificar a duração inteira de atendimentos que atravessam o dia.
     const ocupados = await this.prisma.agendamento.findMany({
-      where: agendamentosNoPeriodo(empresaId, dto.profissionalId, {
-        inicio: new Date(inicioDia),
-        fim: new Date(fimDia - PASSO_HORARIOS + duracao),
-      }),
+      where: agendamentosNoPeriodo(empresaId, dto.profissionalId, expediente),
       select: { inicio: true, fim: true },
     });
 
     const horarios: Periodo[] = [];
     const agora = Date.now();
-    for (let instante = inicioDia; instante < fimDia; instante += PASSO_HORARIOS) {
+    for (let instante = abertura; instante + duracao <= fechamento; instante += PASSO_HORARIOS) {
       if (instante <= agora) continue;
       const periodo = { inicio: new Date(instante), fim: new Date(instante + duracao) };
       if (!ocupados.some((ocupado) => haSobreposicao(periodo, ocupado))) {
@@ -105,6 +110,12 @@ export class AgendamentosService {
 
       const { servicos, precoTotal, duracaoTotal } = await this.calcularTotais(tx, empresaId, dto.servicoIds);
       const fim = new Date(inicio.getTime() + duracaoTotal * MINUTO);
+      const data = new Date(inicio.getTime() + FUSO_BRASILIA).toISOString().slice(0, 10);
+      const expediente = expedienteDe(data);
+      if (inicio < expediente.inicio || fim > expediente.fim) {
+        throw new BadRequestException('O atendimento precisa caber no expediente das 8h às 18h (Brasília).');
+      }
+
       const conflito = await tx.agendamento.findFirst({
         where: agendamentosNoPeriodo(empresaId, dto.profissionalId, { inicio, fim }),
         select: { id: true },
