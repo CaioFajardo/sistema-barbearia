@@ -17,18 +17,15 @@ export default function ClientesPage() {
   const [erroLista, setErroLista] = useState<string | null>(null)
   const [avisoAcao, setAvisoAcao] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
 
-  // O formulário de cadastro tem endereço próprio.
   const navigate = useNavigate()
   const modalNovoAberto = useLocation().pathname.endsWith('/novo')
 
-  // Estado para modal de edição
   const [clienteEditando, setClienteEditando] = useState<Cliente | null>(null)
   const [editNome, setEditNome] = useState('')
   const [editTelefone, setEditTelefone] = useState('')
   const [salvandoEdicao, setSalvandoEdicao] = useState(false)
   const [erroEdicao, setErroEdicao] = useState<string | null>(null)
 
-  // Só a resposta da consulta mais recente vale: uma busca antiga pode chegar depois.
   const ultimaConsulta = useRef(0)
 
   const carregarClientes = useCallback(async (termoBusca: string) => {
@@ -46,7 +43,6 @@ export default function ClientesPage() {
     }
   }, [])
 
-  // Busca com pequeno atraso (debounce) para não disparar uma requisição a cada letra
   useEffect(() => {
     const timer = setTimeout(() => {
       void carregarClientes(busca)
