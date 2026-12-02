@@ -1,4 +1,6 @@
+import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import CartaoAgendamento from '../components/CartaoAgendamento'
 import ModalFinalizar, { type Acao } from '../components/dashboard/ModalFinalizar'
 import ModalRemarcar from '../components/dashboard/ModalRemarcar'
@@ -44,6 +46,7 @@ function DashboardEmpresa({ empresaId, nome }: { empresaId: number; nome: string
   const [agora, setAgora] = useState(Date.now)
   const [versao, setVersao] = useState(0)
   const [aviso, setAviso] = useState('')
+  const navigate = useNavigate()
 
   useEffect(() => {
     const timer = window.setInterval(() => setAgora(Date.now()), 15_000)
@@ -63,12 +66,17 @@ function DashboardEmpresa({ empresaId, nome }: { empresaId: number; nome: string
           <h1 className="text-2xl font-bold">Dashboard operacional</h1>
           <p className="mt-1 text-slate-600">{nome}</p>
         </div>
-        <button type="button" className="btn-secundario" onClick={() => atualizar()}>
-          Atualizar
-        </button>
+        <div className="flex gap-2">
+          <button type="button" className="btn-secundario" onClick={() => atualizar()}>
+            Atualizar
+          </button>
+          <button type="button" className="btn-primario" onClick={() => navigate('/agendamentos/novo')}>
+            <Plus size={16} /> Novo agendamento
+          </button>
+        </div>
       </div>
 
-      {aviso && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-800">{aviso}</p>}
+      {aviso && <p role="status" className="bg-emerald-50 p-3 text-emerald-800">{aviso}</p>}
       <Pendentes key={versao} empresaId={empresaId} agora={agora} aoAtualizar={atualizar} />
     </section>
   )
@@ -115,7 +123,7 @@ function Disponibilidade({ reservas, agora }: { reservas: Agendamento[]; agora: 
       {livres && livres.length > 0 && (
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {livres.map(({ profissional, janelas }) => (
-            <li key={profissional.id} className="rounded-lg border border-slate-200 px-3 py-2">
+            <li key={profissional.id} className="border border-slate-200 px-3 py-2">
               <p className="font-medium">{profissional.nome}</p>
               <p className="text-sm text-emerald-800">
                 {janelas.map(({ inicio, fim }) => formatadorHora.format(inicio) + '–' + formatadorHora.format(fim)).join(' · ')}
@@ -205,7 +213,7 @@ function Pendentes({
             <h2 className={`flex items-center gap-2 text-lg font-semibold ${urgente ? 'text-red-700' : ''}`}>
               {titulo}
               <span
-                className={`rounded-full px-2.5 py-0.5 text-sm ${
+                className={`px-2.5 py-0.5 text-sm ${
                   urgente ? 'bg-red-600 text-white' : 'bg-slate-200 text-slate-700'
                 }`}
               >

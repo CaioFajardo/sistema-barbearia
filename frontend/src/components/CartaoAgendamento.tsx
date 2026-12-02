@@ -40,7 +40,7 @@ export default function CartaoAgendamento({
           {servicos.map((s) => s.servico?.nome ?? 'Serviço indisponível').join(', ') || 'Sem serviços'}{' '}
           · {formatarMoeda(servicos.reduce((total, s) => total + s.precoCobrado, 0))}
         </p>
-        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${CORES[situacao]}`}>
+        <span className={`inline-block px-2.5 py-1 text-xs font-semibold ${CORES[situacao]}`}>
           {situacao}
         </span>
         {motivoCancelamento && (

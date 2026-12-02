@@ -1,5 +1,7 @@
 // Consulta de um dia, com o histórico. As ações sobre os pendentes ficam no Dashboard.
+import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import CartaoAgendamento from '../components/CartaoAgendamento'
 import { useEmpresa } from '../contexts/EmpresaContext'
 import { api, mensagemDeErro } from '../services/api'
@@ -22,6 +24,7 @@ export default function AgendaPage() {
 function Agenda() {
   const [digitada, setDigitada] = useState(() => dataBR(diaEm(Date.now())))
   const [versao, setVersao] = useState(0)
+  const navigate = useNavigate()
   const data = dataISO(digitada)
   const recarregar = () => setVersao((v) => v + 1)
 
@@ -29,9 +32,14 @@ function Agenda() {
     <section className="max-w-4xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Agenda</h1>
-        <button type="button" className="btn-secundario" onClick={recarregar}>
-          Atualizar
-        </button>
+        <div className="flex gap-2">
+          <button type="button" className="btn-secundario" onClick={recarregar}>
+            Atualizar
+          </button>
+          <button type="button" className="btn-primario" onClick={() => navigate('/agendamentos/novo')}>
+            <Plus size={16} /> Novo agendamento
+          </button>
+        </div>
       </div>
 
       <div className="cartao">

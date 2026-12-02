@@ -170,7 +170,7 @@ export default function TelaDeCadastro<T extends Registro>({
                   ))}
                   <td className="px-4 py-3">
                     <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      className={`px-2.5 py-1 text-xs font-semibold ${
                         registro.ativo
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-slate-200 text-slate-700'

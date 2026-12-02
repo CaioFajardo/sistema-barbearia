@@ -12,16 +12,17 @@ import { useEmpresa } from '../contexts/EmpresaContext'
 import { haFormularioPendente } from '../utils/formularioPendente'
 import ErroInesperado from './ErroInesperado'
 
-// Os submenus ficam sempre abertos: um clique a menos com o cliente na linha.
+// Um item por seção; o cadastro é aberto pelo botão "Novo" da própria tela.
 const SECOES = [
-  { texto: 'Agendamento', Icone: CalendarPlus, caminho: '/agendamentos', lista: 'Agenda' },
-  { texto: 'Cliente', Icone: Users, caminho: '/clientes', lista: 'Lista' },
-  { texto: 'Profissional', Icone: UserRound, caminho: '/profissionais', lista: 'Lista' },
-  { texto: 'Serviço', Icone: Scissors, caminho: '/servicos', lista: 'Lista' },
+  { texto: 'Dashboard', Icone: LayoutDashboard, caminho: '/dashboard' },
+  { texto: 'Agendamento', Icone: CalendarPlus, caminho: '/agendamentos' },
+  { texto: 'Cliente', Icone: Users, caminho: '/clientes' },
+  { texto: 'Profissional', Icone: UserRound, caminho: '/profissionais' },
+  { texto: 'Serviço', Icone: Scissors, caminho: '/servicos' },
 ]
 
 const classeDoLink = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
+  `flex items-center gap-3 px-3 py-2 text-sm font-medium transition ${
     isActive ? 'bg-slate-700 text-white' : 'hover:bg-slate-800 hover:text-white'
   }`
 
@@ -43,31 +44,18 @@ export default function Layout() {
   return (
     <div className="min-h-screen">
       <aside className="fixed inset-y-0 left-0 flex w-64 flex-col bg-slate-900 text-slate-300">
-        <div className="m-4 rounded-xl bg-amber-400 p-4 text-slate-900">
+        <div className="m-4 bg-amber-400 p-4 text-slate-900">
           <p className="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase">
             <Store size={14} /> Empresa ativa
           </p>
           <p className="mt-1 text-lg leading-tight font-bold break-words">{empresa?.nome}</p>
         </div>
 
-        <nav className="flex-1 space-y-3 overflow-y-auto px-3 pb-3">
-          <NavLink to="/dashboard" className={classeDoLink}>
-            <LayoutDashboard size={18} /> Dashboard
-          </NavLink>
-          {SECOES.map(({ texto, Icone, caminho, lista }) => (
-            <div key={caminho} role="group" aria-label={texto}>
-              <p className="flex items-center gap-3 px-3 py-1 text-sm font-semibold text-slate-100">
-                <Icone size={18} /> {texto}
-              </p>
-              <div className="ml-5 border-l border-slate-700 pl-3">
-                <NavLink to={caminho} end className={classeDoLink}>
-                  {lista}
-                </NavLink>
-                <NavLink to={`${caminho}/novo`} className={classeDoLink}>
-                  Novo
-                </NavLink>
-              </div>
-            </div>
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-3">
+          {SECOES.map(({ texto, Icone, caminho }) => (
+            <NavLink key={caminho} to={caminho} className={classeDoLink}>
+              <Icone size={18} /> {texto}
+            </NavLink>
           ))}
         </nav>
 

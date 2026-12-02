@@ -138,7 +138,7 @@ export default function ModalRemarcar({
         evento.preventDefault()
         if (!enviando.current) aoFechar()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50"
+      className="m-auto w-[calc(100%-2rem)] max-w-md bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50"
     >
       <form onSubmit={confirmar} className="space-y-4">
         <div>
