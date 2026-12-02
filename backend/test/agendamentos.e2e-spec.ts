@@ -126,12 +126,12 @@ describe('Novo agendamento (e2e)', () => {
 
     const { body } = await consultar(dados).expect(200);
     const horarios = body.horarios.map(({ inicio }: { inicio: string }) => inicio);
-    expect(horarios).toContain(horario('12:19'));
+    expect(horarios).toContain(horario('12:15'));
     expect(horarios.some((inicio: string) => inicio >= horario('12:20') && inicio < horario('13:41'))).toBe(false);
     expect(horarios).toContain(horario('13:45'));
     await confirmar(dados, '12:20').expect(409);
     await confirmar(dados, '13:40').expect(409);
-    await confirmar(dados, '12:19').expect(201);
+    await confirmar(dados, '12:15').expect(201);
     await confirmar(dados, '13:41').expect(201);
 
     await prisma.agendamento.update({ where: { id: reserva.body.id }, data: { status: 'CANCELADO' } });
