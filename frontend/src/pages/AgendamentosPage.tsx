@@ -155,7 +155,7 @@ function FormularioAgendamento() {
       <h1 className="text-2xl font-bold">Novo agendamento</h1>
 
       {confirmado && (
-        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <p role="status" className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           Agendamento confirmado para {confirmado.cliente.nome} com {confirmado.profissional.nome} em {dataHoraLocal.format(new Date(confirmado.inicio))}.
         </p>
       )}
@@ -204,7 +204,7 @@ function FormularioAgendamento() {
                     inputMode="numeric" placeholder="DD/MM/AAAA" aria-invalid={Boolean(erroData)}
                     aria-describedby={erroData ? 'erro-data-agendamento' : undefined}
                     value={dataDigitada} onChange={(e) => alterarData(e.target.value)} />
-                  <div className="absolute inset-y-1 right-1 flex w-10 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 focus-within:ring-2 focus-within:ring-slate-700">
+                  <div className="absolute inset-y-1 right-1 flex w-10 items-center justify-center text-slate-600 hover:bg-slate-100 focus-within:ring-2 focus-within:ring-slate-700">
                     <CalendarDays size={17} aria-hidden="true" />
                     <input type="date" aria-label="Escolher data no calendário" min={hoje}
                       className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
@@ -231,7 +231,7 @@ function FormularioAgendamento() {
               {cadastros.servicos.length === 0 && <p className="text-sm text-slate-600">Nenhum serviço ativo.</p>}
               <div className="grid gap-2 sm:grid-cols-2">
                 {cadastros.servicos.map((servico) => (
-                  <label key={servico.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+                  <label key={servico.id} className="flex cursor-pointer items-start gap-2 border border-slate-200 p-3 text-sm">
                     <input className="mt-0.5" type="checkbox" checked={servicoIds.includes(servico.id)}
                       onChange={(e) => {
                         const marcado = e.target.checked

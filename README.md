@@ -69,11 +69,12 @@ As perguntas do desafio que mais pesaram no projeto. Cada uma traz o que o grupo
 
 #### Quem usa o sistema, e o que muda por ele estar com o cliente no telefone?
 
-**Adotado:** consideramos alguém da recepção que recebe pedidos por telefone, WhatsApp e balcão, às vezes de mais de uma barbearia, e é interrompido com frequência. O que mais atrapalha é procurar informação com o cliente esperando. Por isso os submenus ficam sempre abertos, a marcação cabe em uma única tela e uma operação recusada não apaga o que foi digitado.
+**Adotado:** consideramos alguém da recepção que recebe pedidos por telefone, WhatsApp e balcão, às vezes de mais de uma barbearia, e é interrompido com frequência. O que mais atrapalha é procurar informação com o cliente esperando. Por isso o menu mostra todas as seções, sem nada recolhido, a marcação cabe em uma única tela e uma operação recusada não apaga o que foi digitado.
 
 **Descartado:**
 
 - Submenus recolhíveis: um clique a mais para cada ação.
+- Um item "Novo" no menu para cada seção: repetia o botão da tela e alongava o menu.
 - Marcação dividida em etapas: o cliente muda de ideia durante a ligação, e o atendente teria de voltar telas para trocar o serviço ou o dia.
 
 #### Como o atendente sabe em qual empresa está? E se errar?

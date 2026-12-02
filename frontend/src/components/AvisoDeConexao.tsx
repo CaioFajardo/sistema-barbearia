@@ -25,7 +25,7 @@ export default function AvisoDeConexao() {
   return (
     <div
       role="status"
-      className="fixed right-4 bottom-4 z-50 flex max-w-md items-start gap-3 rounded-lg bg-red-600 px-4 py-3 text-sm text-white shadow-lg"
+      className="fixed right-4 bottom-4 z-50 flex max-w-md items-start gap-3 bg-red-600 px-4 py-3 text-sm text-white shadow-lg"
     >
       <WifiOff size={18} className="mt-0.5 shrink-0" />
       <p>

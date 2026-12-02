@@ -89,7 +89,7 @@ export default function SeletorCliente({ clientes, clienteId, onSelecionar, onNo
       </div>
 
       {expandido && (
-        <div className="absolute inset-x-0 z-10 mt-1 rounded-lg border border-slate-200 bg-white shadow-lg">
+        <div className="absolute inset-x-0 z-10 mt-1 border border-slate-200 bg-white shadow-lg">
           <ul id={id + '-opcoes'} role="listbox" aria-label="Clientes encontrados" className="max-h-60 overflow-y-auto">
             {resultados.map((cliente, posicao) => (
               <li key={cliente.id} id={id + '-opcao-' + cliente.id} role="option"
