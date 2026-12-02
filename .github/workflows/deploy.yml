@@ -35,6 +35,10 @@ jobs:
       - name: Build do front-end
         run: npm run build
 
+      # O GitHub Pages entrega o 404.html em rotas internas: a cópia faz o F5 abrir o app.
+      - name: Fallback das rotas do front-end
+        run: cp dist/index.html dist/404.html
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

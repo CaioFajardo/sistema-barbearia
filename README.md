@@ -25,8 +25,15 @@ pnpm install
 cp .env.example .env      # ajuste a DATABASE_URL (com o Docker acima: root:root)
 pnpm prisma migrate dev   # cria as tabelas
 pnpm prisma generate      # gera o Prisma Client
-pnpm db:seed              # dados de demonstração
+pnpm db:seed              # dados de demonstração (datas relativas a hoje)
 pnpm start:dev
+```
+
+Para refazer a agenda de exemplo em outro dia (apaga os agendamentos **das duas empresas de demonstração**):
+
+```bash
+RECRIAR_AGENDA=1 pnpm db:seed              # Git Bash, Linux ou macOS
+$env:RECRIAR_AGENDA=1; pnpm db:seed        # PowerShell; depois: Remove-Item Env:RECRIAR_AGENDA
 ```
 
 ## Front-end (em outro terminal)
@@ -34,7 +41,7 @@ pnpm start:dev
 ```bash
 cd frontend
 pnpm install
-pnpm dev                  # http://localhost:5173
+pnpm dev                  # http://localhost:5173/sistema-barbearia/
 ```
 
 ## Profissionais e serviços

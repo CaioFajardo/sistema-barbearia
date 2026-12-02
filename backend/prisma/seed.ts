@@ -1,5 +1,7 @@
 // Dados de demonstração. Pode ser executado várias vezes sem duplicar registros.
 //   pnpm db:seed
+// Com RECRIAR_AGENDA=1, apaga e recria a agenda das empresas de demonstração,
+// para as datas voltarem a ser relativas a hoje.
 import 'dotenv/config';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import {
@@ -29,6 +31,7 @@ const EMPRESAS = [
     servicos: [
       { nome: 'Corte', preco: 45, duracaoMin: 30, ativo: true },
       { nome: 'Barba', preco: 35, duracaoMin: 20, ativo: true },
+      { nome: 'Corte + barba', preco: 70, duracaoMin: 50, ativo: true },
       { nome: 'Sobrancelha', preco: 20, duracaoMin: 10, ativo: true },
       { nome: 'Relaxamento', preco: 80, duracaoMin: 60, ativo: false },
     ],
@@ -49,15 +52,103 @@ const EMPRESAS = [
   },
 ];
 
-// Horário relativo a hoje (ex.: dias = -1 é ontem)
-function emDias(dias: number, hora: number, minuto = 0) {
-  const data = new Date();
-  data.setDate(data.getDate() + dias);
-  data.setHours(hora, minuto, 0, 0);
-  return data;
+const MINUTO = 60_000;
+const DIA = 24 * 60 * MINUTO;
+// Mesmo fuso usado pela API (UTC-03).
+const FUSO_BRASILIA = -3 * 60 * MINUTO;
+
+const diaEmBrasilia = (instante: number) =>
+  new Date(instante + FUSO_BRASILIA).toISOString().slice(0, 10);
+
+/** Horário de Brasília em um dia relativo a hoje (-1 é ontem). Pula o domingo. */
+function emDias(dias: number, hora: string) {
+  let instante = Date.now() + dias * DIA;
+  if (new Date(`${diaEmBrasilia(instante)}T00:00:00Z`).getUTCDay() === 0) {
+    instante += Math.sign(dias) * DIA;
+  }
+  return new Date(`${diaEmBrasilia(instante)}T${hora}:00-03:00`);
+}
+
+/** Relativo a agora, na grade de 5 minutos. */
+function daquiA(minutos: number) {
+  const passo = 5 * MINUTO;
+  return new Date(Math.round((Date.now() + minutos * MINUTO) / passo) * passo);
+}
+
+interface Exemplo {
+  inicio: Date;
+  status: StatusAgendamento;
+  /** Posição na lista de profissionais ativos. */
+  profissional?: number;
+  /** Atendimento antigo de quem já saiu da barbearia. */
+  desligado?: boolean;
+  motivoCancelamento?: string;
+}
+
+function agendaDeExemplo(): Exemplo[] {
+  return [
+    { inicio: emDias(-10, '15:00'), status: 'CONCLUIDO', desligado: true },
+    { inicio: emDias(-2, '10:00'), status: 'CONCLUIDO' },
+    {
+      inicio: emDias(-2, '14:00'),
+      status: 'CANCELADO',
+      motivoCancelamento: 'Cliente avisou que não poderia comparecer.',
+    },
+    { inicio: emDias(-1, '11:00'), status: 'FALTOU' },
+    { inicio: emDias(-1, '16:00'), status: 'AGENDADO' }, // atrasado
+    { inicio: daquiA(-15), status: 'AGENDADO' }, // em andamento
+    { inicio: daquiA(60), status: 'AGENDADO' },
+    { inicio: daquiA(120), status: 'AGENDADO', profissional: 1 },
+    { inicio: emDias(1, '09:00'), status: 'AGENDADO' },
+    { inicio: emDias(1, '15:30'), status: 'AGENDADO', profissional: 1 },
+  ];
+}
+
+async function criarAgenda(empresaId: number) {
+  const clientes = await prisma.cliente.findMany({
+    where: { empresaId },
+    orderBy: { id: 'asc' },
+  });
+  const profissionais = await prisma.profissional.findMany({
+    where: { empresaId },
+    orderBy: { id: 'asc' },
+  });
+  const ativos = profissionais.filter((p) => p.ativo);
+  const desligado = profissionais.find((p) => !p.ativo);
+  const servicos = await prisma.servico.findMany({
+    where: { empresaId, ativo: true },
+    orderBy: { id: 'asc' },
+  });
+
+  for (const [i, exemplo] of agendaDeExemplo().entries()) {
+    const { inicio, status, motivoCancelamento } = exemplo;
+    const profissional = exemplo.desligado
+      ? desligado
+      : ativos[(exemplo.profissional ?? 0) % ativos.length];
+    // A empresa sem profissional desligado não tem esse histórico.
+    if (!profissional) continue;
+    const servico = servicos[i % servicos.length];
+
+    await prisma.agendamento.create({
+      data: {
+        inicio,
+        fim: new Date(inicio.getTime() + servico.duracaoMin * MINUTO),
+        status,
+        motivoCancelamento,
+        empresaId,
+        clienteId: clientes[i % clientes.length].id,
+        profissionalId: profissional.id,
+        servicos: {
+          create: [{ servicoId: servico.id, precoCobrado: servico.preco }],
+        },
+      },
+    });
+  }
 }
 
 async function main() {
+  const recriarAgenda = process.env.RECRIAR_AGENDA === '1';
+
   for (const dados of EMPRESAS) {
     const { clientes, profissionais, servicos, ...empresaDados } = dados;
 
@@ -98,46 +189,18 @@ async function main() {
       }
     }
 
-    // Só cria a agenda de exemplo se a empresa ainda não tiver agendamentos.
-    if ((await prisma.agendamento.count({ where: { empresaId } })) > 0) {
-      continue;
+    if (recriarAgenda) {
+      await prisma.$transaction([
+        prisma.agendamentoServico.deleteMany({
+          where: { agendamento: { empresaId } },
+        }),
+        prisma.agendamento.deleteMany({ where: { empresaId } }),
+      ]);
     }
 
-    const clientesDb = await prisma.cliente.findMany({
-      where: { empresaId },
-      orderBy: { id: 'asc' },
-    });
-    const profissional = await prisma.profissional.findFirstOrThrow({
-      where: { empresaId, ativo: true },
-      orderBy: { id: 'asc' },
-    });
-    const servico = await prisma.servico.findFirstOrThrow({
-      where: { empresaId, ativo: true },
-      orderBy: { id: 'asc' },
-    });
-
-    const agenda: { inicio: Date; status: StatusAgendamento }[] = [
-      { inicio: emDias(-2, 10), status: 'CONCLUIDO' },
-      { inicio: emDias(-2, 14), status: 'CANCELADO' },
-      { inicio: emDias(-1, 11), status: 'FALTOU' },
-      { inicio: emDias(-1, 16), status: 'AGENDADO' }, // atrasado
-      { inicio: emDias(1, 9), status: 'AGENDADO' },
-      { inicio: emDias(1, 15, 30), status: 'AGENDADO' },
-    ];
-
-    for (const [i, item] of agenda.entries()) {
-      await prisma.agendamento.create({
-        data: {
-          ...item,
-          fim: new Date(item.inicio.getTime() + servico.duracaoMin * 60_000),
-          empresaId,
-          clienteId: clientesDb[i % clientesDb.length].id,
-          profissionalId: profissional.id,
-          servicos: {
-            create: [{ servicoId: servico.id, precoCobrado: servico.preco }],
-          },
-        },
-      });
+    // Só cria a agenda de exemplo se a empresa ainda não tiver agendamentos.
+    if ((await prisma.agendamento.count({ where: { empresaId } })) === 0) {
+      await criarAgenda(empresaId);
     }
   }
 
