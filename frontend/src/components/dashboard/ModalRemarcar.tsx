@@ -144,7 +144,7 @@ export default function ModalRemarcar({
         <div>
           <h2 id="titulo-remarcar" className="text-xl font-semibold">Remarcar agendamento</h2>
           <p className="mt-2">
-            {agendamento.cliente?.nome ?? 'Cliente indisponível'} · hoje marcado para{' '}
+            {agendamento.cliente?.nome ?? 'Cliente indisponível'} · marcado para{' '}
             {formatarDataHora(agendamento.inicio)}
           </p>
           <p className="mt-1 text-sm text-slate-600">
