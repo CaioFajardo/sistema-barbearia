@@ -144,8 +144,8 @@ Cada resposta registra a solução adotada e o que foi descartado, com o motivo.
 
 **Adotado:**
 
-- Uma tela só: cliente, profissional, data (já vem com hoje), serviço, horário e confirmação.
-- Os horários livres são calculados pela API, de 5 em 5 minutos, considerando a duração do serviço, o expediente e o que já está marcado. Não há intervalo entre atendimentos: um corte das 8h às 8h30 libera o próximo às 8h30.
+- Uma tela só: cliente, profissional, data (já vem com hoje), serviços, horário e confirmação.
+- Os horários livres são calculados pela API, de 5 em 5 minutos, considerando a duração dos serviços, o expediente e o que já está marcado. Não há intervalo entre atendimentos: um corte das 8h às 8h30 libera o próximo às 8h30.
 - "Qualquer profissional" mostra, em cada horário, quem pode atender (o primeiro livre por ordem de nome). Para escolher outra pessoa, basta selecioná-la.
 - Dá para registrar um atendimento iniciado há até 5 minutos, para o cliente que chega e já se senta.
 - A API recusa horário iniciado há mais de 5 minutos, ocupado ou fora do expediente, profissional ou serviço inativo e cliente com dois atendimentos ao mesmo tempo. Se o horário foi ocupado nesse meio tempo, a tela avisa e atualiza a lista.
@@ -179,7 +179,7 @@ Cada resposta registra a solução adotada e o que foi descartado, com o motivo.
 
 **Adotado:**
 
-- Rotas criadas para o que as telas precisam: listagem por situação e dia, horários livres, finalização e filtro de ativos.
+- Rotas criadas para o que as telas precisam: listagem por situação e dia, horários livres, remarcação, finalização e filtro de ativos.
 - As regras de negócio são conferidas na API; a tela apenas evita oferecer o que seria recusado.
 - Toda consulta e alteração de dados de uma barbearia é filtrada pela empresa do header.
 - Falhas do banco são convertidas em respostas legíveis, em português.
@@ -270,20 +270,16 @@ Cada decisão registra a solução adotada e as alternativas descartadas, com o 
 
 ## Divisão da equipe
 
-| Pessoa | Branch sugerida | Front-end (`frontend/src/`) | Back-end (`backend/src/`) |
-| --- | --- | --- | --- |
-| 1 · Base | `main` | `App.tsx`, `main.tsx`, `index.css`, `types.ts`, `services/`, `contexts/`, `utils/`, `components/Layout.tsx`, `pages/EmpresasPage.tsx` | `main.ts`, `empresas/`, `../prisma/` |
-| 2 · Dashboard | `feat/dashboard` | `pages/DashboardPage.tsx` | `agendamentos/dashboard.*.ts`, `agendamentos/dto/update-status.dto.ts` |
-| 3 · Agendamento | `feat/agendamento` | `pages/AgendamentosPage.tsx` | `agendamentos/agendamentos.controller.ts` e `.service.ts`, demais DTOs |
-| 4 · Clientes | `feat/clientes` | `pages/ClientesPage.tsx`, `components/ModalNovoCliente.tsx` | `clientes/` |
-| 5 · Profissionais, Serviços e README | `feat/cadastros` | `pages/ProfissionaisPage.tsx`, `pages/ServicosPage.tsx` | `profissionais/`, `servicos/` |
+Quem fez o quê, conforme o histórico de commits e pull requests do repositório.
 
-Regras para evitar conflitos:
-
-- O banco está congelado: ninguém além da Pessoa 1 altera `prisma/`.
-- Pessoas 2 e 3 dividem o módulo `agendamentos/`, já separado por arquivo: a Pessoa 2 usa `dashboard.controller.ts` e `dashboard.service.ts`; a Pessoa 3 usa `agendamentos.controller.ts` e `agendamentos.service.ts`. O `agendamentos.module.ts` já registra os quatro.
-- Componentes novos usados por uma só tela ficam em `components/<tela>/`.
-- Dependência nova altera o `pnpm-lock.yaml`: combine com a equipe antes.
+| Integrante | Entrada | O que fez |
+| --- | --- | --- |
+| Daniel Ventura de Almeida | commits diretos | Início da API: tabelas e migrações, empresas, clientes, profissionais, serviços e o começo dos agendamentos. |
+| Gustavo Barcelos | PR #1 e #7 | Estrutura do monorepo, base do front-end e tratamento global de erros. Fechamento: dashboard reorganizado, Agenda, submenus, registro de falta, validações, extras e README. |
+| Camile (camilev07) | PR #2 | Ativação e inativação de profissionais e serviços e a tela compartilhada dos dois cadastros. |
+| Caio Fajardo | PR #3 e #5 | Busca, cadastro e edição de clientes, cadastro rápido e a publicação do front-end no GitHub Pages. |
+| OnofreAugusto | PR #5 | Primeira versão do Dashboard: listagem, filtros e finalização por empresa. |
+| Gustavo Duarte | PR #4 e #6 | Novo agendamento: horários livres, bloqueio de sobreposição, expediente e testes e2e. Motivo do cancelamento e melhorias no Dashboard. |
 
 ## Isolamento entre barbearias
 

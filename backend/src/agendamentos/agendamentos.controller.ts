@@ -1,4 +1,3 @@
-// Responsável: Pessoa 3 (Novo Agendamento).
 import { Controller, Get, Post, Patch, Body, Query, Param, ParseIntPipe } from '@nestjs/common';
 import { AgendamentosService } from './agendamentos.service.js';
 import { AgendaQueryDto } from './dto/agenda-query.dto.js';

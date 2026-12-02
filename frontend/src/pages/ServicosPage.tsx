@@ -1,4 +1,3 @@
-// Responsável: Pessoa 5
 import TelaDeCadastro from '../components/cadastros/TelaDeCadastro'
 import type { Servico } from '../types'
 import { formatarMoeda } from '../utils/formatos'

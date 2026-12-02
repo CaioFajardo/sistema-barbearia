@@ -1,4 +1,3 @@
-// Responsável: Pessoa 2 (Dashboard).
 import {
   BadRequestException,
   ConflictException,

@@ -1,4 +1,3 @@
-// Responsável: Pessoa 2 (Dashboard).
 import { useEffect, useState } from 'react'
 import CartaoAgendamento from '../components/CartaoAgendamento'
 import ModalFinalizar, { type Acao } from '../components/dashboard/ModalFinalizar'
