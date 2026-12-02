@@ -1,4 +1,4 @@
-import { IsIn } from "class-validator";
+import { Allow, IsIn } from "class-validator";
 
 export const STATUS_FINAIS = ["CANCELADO", "CONCLUIDO", "FALTOU"] as const;
 export type StatusFinal = (typeof STATUS_FINAIS)[number];
@@ -8,4 +8,7 @@ export class UpdateStatusDto {
         message: "status deve ser CONCLUIDO, CANCELADO ou FALTOU",
     })
     status: StatusFinal;
+
+    @Allow()
+    motivoCancelamento?: string;
 }

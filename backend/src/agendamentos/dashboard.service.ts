@@ -70,6 +70,10 @@ export class DashboardService {
     }
     if (!STATUS_FINAIS.includes(dto.status))
       throw new BadRequestException('Status inválido');
+    const motivo = typeof dto.motivoCancelamento === 'string' ? dto.motivoCancelamento.trim() : '';
+    if (dto.status === 'CANCELADO' && (!motivo || motivo.length > 500)) {
+      throw new BadRequestException('Informe um motivo de cancelamento de até 500 caracteres.');
+    }
     const existente = await this.prisma.agendamento.findFirst({
       where: { id, empresaId },
     });
@@ -82,7 +86,7 @@ export class DashboardService {
     // Duas requisições concorrentes não conseguem finalizar o mesmo agendamento.
     const resultado = await this.prisma.agendamento.updateMany({
       where: { id, empresaId, status: 'AGENDADO' },
-      data: { status: dto.status },
+      data: { status: dto.status, motivoCancelamento: dto.status === 'CANCELADO' ? motivo : null },
     });
     if (resultado.count !== 1)
       throw new ConflictException(

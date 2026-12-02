@@ -19,6 +19,7 @@ const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
 const FUSO_BRASILIA = -3 * HORA;
 const INTERVALO_ENTRE_ATENDIMENTOS = MINUTO;
+const PASSO_DOS_HORARIOS = 5 * MINUTO;
 
 export interface Periodo {
   inicio: Date;
@@ -89,7 +90,7 @@ export class AgendamentosService {
 
     const horarios: Periodo[] = [];
     const agora = Date.now();
-    for (let instante = abertura; instante + duracao <= fechamento; instante += MINUTO) {
+    for (let instante = abertura; instante + duracao <= fechamento; instante += PASSO_DOS_HORARIOS) {
       if (instante <= agora) continue;
       const periodo = { inicio: new Date(instante), fim: new Date(instante + duracao) };
       const periodoComFolga = periodoComIntervalo(periodo);
@@ -120,11 +121,13 @@ export class AgendamentosService {
       }
       await this.validarProfissional(tx, empresaId, dto.profissionalId);
 
-      const cliente = await tx.cliente.findFirst({
-        where: { id: dto.clienteId, empresaId },
-        select: { id: true },
-      });
-      if (!cliente) {
+      // Serializa também reservas do mesmo cliente com profissionais diferentes.
+      const clientes = await tx.$queryRaw<{ id: number }[]>`
+        SELECT id FROM clientes
+        WHERE id = ${dto.clienteId} AND empresaId = ${empresaId}
+        FOR UPDATE
+      `;
+      if (clientes.length === 0) {
         throw new NotFoundException('Cliente não encontrado nesta empresa');
       }
 
@@ -150,12 +153,26 @@ export class AgendamentosService {
         throw new ConflictException('O horário escolhido ficou indisponível. Escolha outro horário.');
       }
 
+      const conflitoCliente = await tx.agendamento.findFirst({
+        where: {
+          empresaId,
+          clienteId: dto.clienteId,
+          status: 'AGENDADO',
+          inicio: { lt: fim },
+          fim: { gt: inicio },
+        },
+        select: { id: true },
+      });
+      if (conflitoCliente) {
+        throw new ConflictException('O cliente já tem um agendamento que se sobrepõe a esse horário.');
+      }
+
       const agendamento = await tx.agendamento.create({
         data: {
           inicio,
           fim,
           empresaId,
-          clienteId: cliente.id,
+          clienteId: dto.clienteId,
           profissionalId: dto.profissionalId,
           servicos: {
             create: { servicoId: servico.id, precoCobrado: precoTotal },

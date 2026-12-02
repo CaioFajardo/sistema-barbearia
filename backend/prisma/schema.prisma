@@ -76,6 +76,7 @@ model Agendamento {
   inicio         DateTime
   fim            DateTime
   status         StatusAgendamento    @default(AGENDADO)
+  motivoCancelamento String?          @db.VarChar(500)
   criadoEm       DateTime             @default(now())
   empresa        Empresa?             @relation(fields: [empresaId], references: [id])
   empresaId      Int?

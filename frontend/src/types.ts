@@ -40,6 +40,7 @@ export interface Agendamento {
   inicio: string
   fim: string
   status: StatusAgendamento
+  motivoCancelamento?: string | null
   criadoEm: string
   empresaId: number
   cliente: Pick<Cliente, 'id' | 'nome' | 'telefone'>
