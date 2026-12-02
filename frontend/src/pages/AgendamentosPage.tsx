@@ -11,7 +11,8 @@ import { useFormularioPendente } from '../utils/formularioPendente'
 interface Disponibilidade {
   precoTotal: number
   duracaoTotal: number
-  horarios: { inicio: string; fim: string }[]
+  /** `profissionalId` só vem quando a consulta é com qualquer profissional. */
+  horarios: { inicio: string; fim: string; profissionalId?: number }[]
 }
 
 interface Cadastros {
@@ -21,6 +22,9 @@ interface Cadastros {
 }
 
 type Consulta = { dados: Disponibilidade; erro?: never } | { dados?: never; erro: string }
+
+/** Valor do campo "Profissional" quando tanto faz quem atende. */
+const QUALQUER = 'qualquer'
 
 const fuso = 'America/Sao_Paulo'
 const dataLocal = new Intl.DateTimeFormat('sv-SE', { timeZone: fuso })
@@ -61,14 +65,16 @@ function FormularioAgendamento() {
     : dataDigitada.length === 10 && !data ? 'Informe uma data válida.' : ''
   const consultaUrl = profissionalId && servicoIds.length && data && !erroData
     ? `/agendamentos/disponibilidade?${new URLSearchParams([
-        ['profissionalId', profissionalId],
+        ...(profissionalId === QUALQUER ? [] : [['profissionalId', profissionalId]]),
         ['data', data],
         ...servicoIds.map((id) => ['servicoIds', String(id)]),
       ])}`
     : ''
   const chave = `${consultaUrl}#${versaoConsulta}`
   const consulta = resultado?.chave === chave && consultaUrl ? resultado.consulta : undefined
-  const horarioValido = consulta?.dados?.horarios.some((horario) => horario.inicio === inicio)
+  const horarioEscolhido = consulta?.dados?.horarios.find((horario) => horario.inicio === inicio)
+  const horarioValido = Boolean(horarioEscolhido)
+  const nomeDe = (id?: number) => cadastros?.profissionais.find((p) => p.id === id)?.nome
 
   useEffect(() => {
     let atual = true
@@ -127,7 +133,7 @@ function FormularioAgendamento() {
     try {
       const reserva = await api.post<Agendamento>('/agendamentos', {
         clienteId: Number(clienteId),
-        profissionalId: Number(profissionalId),
+        profissionalId: horarioEscolhido?.profissionalId ?? Number(profissionalId),
         servicoIds,
         inicio,
       })
@@ -184,6 +190,7 @@ function FormularioAgendamento() {
                   setVersaoConsulta((versao) => versao + 1)
                 }}>
                   <option value="">{cadastros.profissionais.length ? 'Selecione um profissional' : 'Nenhum profissional ativo'}</option>
+                  {cadastros.profissionais.length > 0 && <option value={QUALQUER}>Qualquer profissional</option>}
                   {cadastros.profissionais.map((profissional) => (
                     <option key={profissional.id} value={profissional.id}>{profissional.nome}</option>
                   ))}
@@ -246,7 +253,10 @@ function FormularioAgendamento() {
                 }}>
                 <option value="">Selecione um horário</option>
                 {consulta?.dados?.horarios.map((horario) => (
-                  <option key={horario.inicio} value={horario.inicio}>{horaLocal.format(new Date(horario.inicio))}</option>
+                  <option key={horario.inicio} value={horario.inicio}>
+                    {horaLocal.format(new Date(horario.inicio))}
+                    {horario.profissionalId !== undefined && ` · ${nomeDe(horario.profissionalId) ?? 'profissional'}`}
+                  </option>
                 ))}
               </select>
               <p className="mt-2 text-sm text-slate-600">Segunda a sexta, das 8h às 18h. Sábado, das 8h às 12h. Domingo fechado.</p>

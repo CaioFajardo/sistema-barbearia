@@ -223,6 +223,21 @@ describe('Novo agendamento (e2e)', () => {
     expect(reservas).toEqual([{ id: vencedora?.body.id, clienteId: vencedora?.body.clienteId }]);
   });
 
+  it('sem profissional na consulta, indica quem está livre em cada horário', async () => {
+    const dados = await criarEmpresa();
+    const outro = await prisma.profissional.create({
+      data: { empresaId: dados.empresaId, nome: 'Zeca' },
+    });
+    await confirmar(dados, '10:00').expect(201);
+    const query = new URLSearchParams({ data: diaUtil, servicoIds: String(dados.servicoIds[0]) });
+    const { body } = await request(app.getHttpServer())
+      .get(`/agendamentos/disponibilidade?${query}`)
+      .set('x-empresa-id', String(dados.empresaId))
+      .expect(200);
+    expect(body.horarios).toContainEqual({ inicio: horario('09:00'), fim: horario('09:40'), profissionalId: dados.profissionalId });
+    expect(body.horarios).toContainEqual({ inicio: horario('10:00'), fim: horario('10:40'), profissionalId: outro.id });
+  });
+
   it('isola clientes, profissionais, serviços e reservas por empresa ativa', async () => {
     const a = await criarEmpresa();
     const b = await criarEmpresa();

@@ -78,7 +78,7 @@ Todas as rotas exigem o header `x-empresa-id`.
 | Rota | Efeito |
 | --- | --- |
 | `GET /agendamentos` | Lista por situação: `filtro=pendentes` (padrão), `atrasados` ou `todos`; `data=AAAA-MM-DD` limita a um dia. |
-| `GET /agendamentos/disponibilidade` | Horários livres para `profissionalId`, `data` e `servicoIds`. |
+| `GET /agendamentos/disponibilidade` | Horários livres para `data` e `servicoIds`. Sem `profissionalId`, considera todos os ativos e indica um em cada horário. |
 | `POST /agendamentos` | Marca: `clienteId`, `profissionalId`, `servicoIds` (de um a dez, sem repetir) e `inicio`. |
 | `GET /agendamentos/:id/disponibilidade` | Horários para remarcar um pendente: `profissionalId` e `data`. |
 | `PATCH /agendamentos/:id` | Remarca um pendente: `profissionalId` e `inicio`. |
@@ -146,7 +146,9 @@ Cada resposta registra a solução adotada e o que foi descartado, com o motivo.
 
 - Uma tela só: cliente, profissional, data (já vem com hoje), serviço, horário e confirmação.
 - Os horários livres são calculados pela API, de 5 em 5 minutos, considerando a duração do serviço, o expediente e o que já está marcado. Não há intervalo entre atendimentos: um corte das 8h às 8h30 libera o próximo às 8h30.
-- A API recusa horário passado, ocupado ou fora do expediente, profissional ou serviço inativo e cliente com dois atendimentos ao mesmo tempo. Se o horário foi ocupado nesse meio tempo, a tela avisa e atualiza a lista.
+- "Qualquer profissional" mostra, em cada horário, quem pode atender (o primeiro livre por ordem de nome). Para escolher outra pessoa, basta selecioná-la.
+- Dá para registrar um atendimento iniciado há até 5 minutos, para o cliente que chega e já se senta.
+- A API recusa horário iniciado há mais de 5 minutos, ocupado ou fora do expediente, profissional ou serviço inativo e cliente com dois atendimentos ao mesmo tempo. Se o horário foi ocupado nesse meio tempo, a tela avisa e atualiza a lista.
 - Remarcar fica no cartão do Dashboard: escolhe profissional, data e um dos horários livres, sem perder o preço combinado.
 - Um agendamento termina de três formas: concluído, falta ou cancelado. Quem decide é o atendente, pelo dashboard.
 - Um agendamento pode ter até dez serviços diferentes: a duração e o preço são somados, e o preço de cada um é guardado. Combinações com preço próprio continuam podendo ser cadastradas como serviço ("Corte + barba").
@@ -259,8 +261,8 @@ Cada decisão registra a solução adotada e as alternativas descartadas, com o 
 ### Limitações conhecidas
 
 - A remarcação não guarda o horário anterior e não troca cliente nem serviço.
-- Para ver os horários livres de um dia é preciso escolher o profissional.
-- Não é possível registrar um atendimento que já começou.
+- Com "Qualquer profissional", o sistema não distribui os atendimentos por igual.
+- Um atendimento que começou há mais de 5 minutos não pode mais ser registrado.
 - O expediente é fixo e igual para todas as empresas, sem feriados.
 - Não há tela para editar ou inativar uma empresa; só pela API.
 - Só o preço é copiado para o agendamento. Renomear um serviço ou profissional muda o nome exibido no histórico. Guardar o nome no agendamento exigiria alterar o banco.

@@ -99,7 +99,7 @@ x-empresa-id: {{empresa}}
 GET {{api}}/agendamentos?filtro=todos&data=2027-01-05
 x-empresa-id: {{empresa}}
 
-### Horários livres (use uma data futura)
+### Horários livres (use uma data futura; sem profissionalId, considera todos)
 GET {{api}}/agendamentos/disponibilidade?profissionalId=1&data=2027-01-05&servicoIds=1
 x-empresa-id: {{empresa}}
 

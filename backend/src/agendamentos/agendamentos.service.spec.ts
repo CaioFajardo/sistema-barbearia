@@ -7,6 +7,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { AgendamentosService } from './agendamentos.service.js';
 import { AgendaQueryDto } from './dto/agenda-query.dto.js';
+import { RemarcacaoQueryDto } from './dto/remarcar-agendamento.dto.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { EmpresasService } from '../empresas/empresas.service.js';
 
@@ -47,7 +48,11 @@ function criarBanco() {
   ];
   const consulta = (linhas: Linha[]) => ({
     findFirst: async ({ where }: Linha) => linhas.find((l) => atende(l, where)) ?? null,
-    findMany: async ({ where }: Linha) => linhas.filter((l) => atende(l, where)),
+    findMany: async ({ where, orderBy }: Linha) => {
+      const achadas = linhas.filter((l) => atende(l, where));
+      // Só a ordenação por nome interessa aqui.
+      return orderBy ? achadas.sort((a, b) => a.nome.localeCompare(b.nome)) : achadas;
+    },
   });
 
   const db = {
@@ -205,6 +210,49 @@ describe('Marcação e remarcação', () => {
     vi.useRealTimers();
     const dto = plainToInstance(AgendaQueryDto, { profissionalId: '1', data: '2027-01-05', ...parametros });
     expect(await validate(dto)).toHaveLength(erros);
+  });
+
+  it('com qualquer profissional, oferece cada horário em que alguém está livre', async () => {
+    marcado({ profissionalId: 2 }); // Diego ocupado das 10h às 10h30
+    marcado({ clienteId: 2, inicio: horario('11:00'), fim: horario('11:30') }); // Renan ocupado
+    marcado({ profissionalId: 2, inicio: horario('14:00'), fim: horario('14:30') });
+    marcado({ clienteId: 2, inicio: horario('14:00'), fim: horario('14:30') });
+
+    const { horarios } = await service.disponibilidade(7, { data: '2027-01-05', servicoIds: [1] });
+    const quem = new Map(horarios.map((h) => [h.inicio.getTime(), (h as { profissionalId?: number }).profissionalId]));
+    expect(quem.get(horario('09:00').getTime())).toBe(2); // Diego vem antes de Renan
+    expect(quem.get(horario('10:00').getTime())).toBe(1);
+    expect(quem.get(horario('11:00').getTime())).toBe(2);
+    expect(quem.has(horario('14:00').getTime())).toBe(false);
+    expect([...quem.keys()]).toEqual([...quem.keys()].sort((a, b) => a - b));
+    expect(quem.size).toBe(horarios.length);
+  });
+
+  it('aceita atendimento iniciado há até 5 minutos', async () => {
+    vi.setSystemTime(horario('10:05'));
+    const consulta = { profissionalId: 1, data: '2027-01-05', servicoIds: [1] };
+    expect((await service.disponibilidade(7, consulta)).horarios[0].inicio).toEqual(horario('10:00'));
+    await expect(novo()).resolves.toBeDefined();
+  });
+
+  it('recusa atendimento iniciado há mais de 5 minutos', async () => {
+    vi.setSystemTime(horario('10:06'));
+    const consulta = { profissionalId: 1, data: '2027-01-05', servicoIds: [1] };
+    expect((await service.disponibilidade(7, consulta)).horarios[0].inicio).toEqual(horario('10:05'));
+    await expect(novo()).rejects.toThrow('há no máximo 5 minutos');
+  });
+
+  it.each([
+    [{}, 0],
+    [{ profissionalId: '2' }, 0],
+    [{ profissionalId: 'abc' }, 1],
+    [{ profissionalId: '0' }, 1],
+  ])('o profissional é opcional na consulta %o', async (parametros, erros) => {
+    vi.useRealTimers();
+    const dto = plainToInstance(AgendaQueryDto, { data: '2027-01-05', servicoIds: '1', ...parametros });
+    expect(await validate(dto)).toHaveLength(erros);
+    const remarcacao = plainToInstance(RemarcacaoQueryDto, { data: '2027-01-05', ...parametros });
+    expect((await validate(remarcacao)).length === 0).toBe('profissionalId' in parametros && erros === 0);
   });
 
   it('oferece para remarcação os horários que ignoram o próprio agendamento', async () => {

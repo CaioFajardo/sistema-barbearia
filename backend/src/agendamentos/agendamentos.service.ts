@@ -20,6 +20,8 @@ const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
 const FUSO_BRASILIA = -3 * HORA;
 const PASSO_DOS_HORARIOS = 5 * MINUTO;
+/** Quem já se sentou na cadeira ainda pode ser registrado. */
+const TOLERANCIA_DE_ATRASO = 5 * MINUTO;
 const MAIOR_ID = 2_147_483_647;
 
 type ServicoEscolhido = { preco: number; duracaoMin: number };
@@ -68,10 +70,14 @@ function ocupacao(empresaId: number, { inicio, fim }: Periodo, ignorarId?: numbe
   } satisfies Prisma.AgendamentoWhereInput;
 }
 
-function inicioFuturo(texto: string) {
+function comecouHaMuitoTempo(inicio: Date) {
+  return inicio.getTime() < Date.now() - TOLERANCIA_DE_ATRASO;
+}
+
+function inicioPermitido(texto: string) {
   const inicio = new Date(texto);
-  if (!Number.isFinite(inicio.getTime()) || inicio <= new Date()) {
-    throw new BadRequestException('Escolha um horário futuro para o agendamento.');
+  if (!Number.isFinite(inicio.getTime()) || comecouHaMuitoTempo(inicio)) {
+    throw new BadRequestException('Escolha um horário futuro ou iniciado há no máximo 5 minutos.');
   }
   return inicio;
 }
@@ -85,11 +91,17 @@ export class AgendamentosService {
 
   async disponibilidade(empresaId: number, dto: AgendaQueryDto) {
     await this.empresas.validarEmpresaAtiva(empresaId);
-    await this.validarProfissional(this.prisma, empresaId, dto.profissionalId);
+    const { profissionalId, data } = dto;
+    if (profissionalId !== undefined) {
+      await this.validarProfissional(this.prisma, empresaId, profissionalId);
+    }
     const { precoTotal, duracaoTotal } = totais(
       await this.buscarServicos(this.prisma, empresaId, dto.servicoIds),
     );
-    const horarios = await this.horariosLivres(empresaId, dto.profissionalId, dto.data, duracaoTotal);
+    const horarios =
+      profissionalId === undefined
+        ? await this.horariosComQualquerProfissional(empresaId, data, duracaoTotal)
+        : await this.horariosLivres(empresaId, profissionalId, data, duracaoTotal);
     return { precoTotal, duracaoTotal, horarios };
   }
 
@@ -105,7 +117,7 @@ export class AgendamentosService {
 
   async create(empresaId: number, dto: CreateAgendamentoDto) {
     await this.empresas.validarEmpresaAtiva(empresaId);
-    const inicio = inicioFuturo(dto.inicio);
+    const inicio = inicioPermitido(dto.inicio);
 
     return this.prisma.$transaction(async (tx) => {
       await this.travarProfissional(tx, empresaId, dto.profissionalId);
@@ -136,7 +148,7 @@ export class AgendamentosService {
   /** Muda profissional e horário. Cliente, serviços, preço cobrado e duração continuam os mesmos. */
   async remarcar(empresaId: number, id: number, dto: RemarcarAgendamentoDto) {
     await this.empresas.validarEmpresaAtiva(empresaId);
-    const inicio = inicioFuturo(dto.inicio);
+    const inicio = inicioPermitido(dto.inicio);
 
     return this.prisma.$transaction(async (tx) => {
       // Serializa duas remarcações do mesmo agendamento.
@@ -164,6 +176,28 @@ export class AgendamentosService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 
+  /** Cada horário em que há alguém livre, indicando o primeiro por ordem de nome. */
+  private async horariosComQualquerProfissional(empresaId: number, data: string, duracaoMin: number) {
+    const profissionais = await this.prisma.profissional.findMany({
+      where: { empresaId, ativo: true },
+      orderBy: [{ nome: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    const agendas = await Promise.all(
+      profissionais.map(async ({ id }) => {
+        const livres = await this.horariosLivres(empresaId, id, data, duracaoMin);
+        return livres.map((periodo) => ({ ...periodo, profissionalId: id }));
+      }),
+    );
+
+    const porInicio = new Map<number, Periodo & { profissionalId: number }>();
+    for (const horario of agendas.flat()) {
+      const instante = horario.inicio.getTime();
+      if (!porInicio.has(instante)) porInicio.set(instante, horario);
+    }
+    return [...porInicio.values()].sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
+  }
+
   /** De 5 em 5 minutos, dentro do expediente e sem sobrepor outro atendimento do profissional. */
   private async horariosLivres(
     empresaId: number,
@@ -183,9 +217,8 @@ export class AgendamentosService {
 
     const fechamento = expediente.fim.getTime();
     const duracao = duracaoMin * MINUTO;
-    const agora = Date.now();
     for (let instante = expediente.inicio.getTime(); instante + duracao <= fechamento; instante += PASSO_DOS_HORARIOS) {
-      if (instante <= agora) continue;
+      if (comecouHaMuitoTempo(new Date(instante))) continue;
       const periodo = { inicio: new Date(instante), fim: new Date(instante + duracao) };
       if (!ocupados.some((ocupado) => haSobreposicao(periodo, ocupado))) {
         horarios.push(periodo);
@@ -219,8 +252,8 @@ export class AgendamentosService {
       where: { ...ocupacao(empresaId, periodo, ignorarId), profissionalId },
       select: { id: true },
     });
-    // A espera pelas travas pode ter levado o horário para o passado.
-    if (conflito || inicio <= new Date()) {
+    // A espera pelas travas pode ter esgotado a tolerância.
+    if (conflito || comecouHaMuitoTempo(inicio)) {
       throw new ConflictException('O horário escolhido ficou indisponível. Escolha outro horário.');
     }
 
