@@ -103,7 +103,7 @@ describe('Novo agendamento (e2e)', () => {
     expect(dupla.body).toMatchObject({ precoTotal: 40.1, duracaoTotal: 65, fim: horario('09:05') });
     expect(dupla.body.servicos.map((s: { precoCobrado: number }) => s.precoCobrado).sort()).toEqual([10.2, 29.9]);
     await consultar(dados, []).expect(400);
-    await confirmar({ ...dados, servicoIds: [dados.barbaId, dados.barbaId] }, '12:00').expect(400);
+    await confirmar({ ...dados, servicoIds: [dados.barbaId, dados.barbaId] }, '11:00').expect(400);
 
     const barba = await consultar(dados, [dados.barbaId]).expect(200);
     expect(barba.body).toMatchObject({ precoTotal: 10.2, duracaoTotal: 25 });
@@ -120,10 +120,10 @@ describe('Novo agendamento (e2e)', () => {
     const dados = await criarEmpresa();
     const cotacao = await consultar(dados).expect(200);
     expect(cotacao.body).toMatchObject({ precoTotal: 29.9, duracaoTotal: 40 });
-    const reserva = await confirmar(dados, '13:00').expect(201);
+    const reserva = await confirmar(dados, '14:00').expect(201);
     expect(reserva.body).toMatchObject({
-      inicio: horario('13:00'),
-      fim: horario('13:40'),
+      inicio: horario('14:00'),
+      fim: horario('14:40'),
       precoTotal: 29.9,
       duracaoTotal: 40,
       servicos: [expect.objectContaining({ precoCobrado: 29.9 })],
@@ -131,30 +131,37 @@ describe('Novo agendamento (e2e)', () => {
 
     const { body } = await consultar(dados).expect(200);
     const horarios = body.horarios.map(({ inicio }: { inicio: string }) => inicio);
-    expect(horarios).toContain(horario('12:20'));
-    expect(horarios.some((inicio: string) => inicio > horario('12:20') && inicio < horario('13:40'))).toBe(false);
-    expect(horarios).toContain(horario('13:40'));
-    await confirmar(dados, '12:25').expect(409);
-    await confirmar(dados, '13:35').expect(409);
-    await confirmar(dados, '12:20').expect(201);
-    await confirmar(dados, '13:40').expect(201);
+    expect(horarios).toContain(horario('13:20'));
+    expect(horarios.some((inicio: string) => inicio > horario('13:20') && inicio < horario('14:40'))).toBe(false);
+    expect(horarios).toContain(horario('14:40'));
+    await confirmar(dados, '13:25').expect(409);
+    await confirmar(dados, '14:35').expect(409);
+    await confirmar(dados, '13:20').expect(201);
+    await confirmar(dados, '14:40').expect(201);
 
     await prisma.agendamento.update({ where: { id: reserva.body.id }, data: { status: 'CANCELADO' } });
     const agendaAtual = await consultar(dados).expect(200);
-    expect(agendaAtual.body.horarios).toContainEqual({ inicio: horario('13:00'), fim: horario('13:40') });
+    expect(agendaAtual.body.horarios).toContainEqual({ inicio: horario('14:00'), fim: horario('14:40') });
   });
 
-  it('oferece e confirma apenas atendimentos que cabem das 8h às 18h', async () => {
+  it('oferece e confirma apenas atendimentos dentro do expediente e fora do almoço', async () => {
     const empresa = await criarEmpresa();
     const dados = { ...empresa, servicoIds: [empresa.servicoIds[0]] };
     const { body } = await consultar(dados).expect(200);
     expect(body.horarios[0]).toEqual({ inicio: horario('08:00'), fim: horario('08:40') });
     expect(body.horarios.at(-1)).toEqual({ inicio: horario('17:20'), fim: horario('18:00') });
+    expect(body.horarios).toContainEqual({ inicio: horario('11:20'), fim: horario('12:00') });
+    expect(body.horarios).toContainEqual({ inicio: horario('13:00'), fim: horario('13:40') });
+    expect(body.horarios).not.toContainEqual({ inicio: horario('11:25'), fim: horario('12:05') });
 
     await confirmar(dados, '07:45').expect(400);
+    await confirmar(dados, '11:25').expect(400);
+    await confirmar(dados, '12:00').expect(400);
     await confirmar(dados, '17:45').expect(400);
     await confirmar(dados, '18:00').expect(400);
     await confirmar(dados, '08:00').expect(201);
+    await confirmar(dados, '11:20').expect(201);
+    await confirmar(dados, '13:00').expect(201);
     await confirmar(dados, '17:20').expect(201);
   });
 

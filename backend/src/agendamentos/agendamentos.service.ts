@@ -5,6 +5,7 @@ import { RemarcacaoQueryDto, RemarcarAgendamentoDto } from './dto/remarcar-agend
 import { PrismaService } from '../prisma/prisma.service.js';
 import { EmpresasService } from '../empresas/empresas.service.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { expedienteDe, FUSO_BRASILIA, haSobreposicao, type Periodo } from './expediente.js';
 
 const DETALHES = {
   cliente: { select: { id: true, nome: true, telefone: true } },
@@ -17,8 +18,6 @@ const DETALHES = {
 };
 
 const MINUTO = 60_000;
-const HORA = 60 * MINUTO;
-const FUSO_BRASILIA = -3 * HORA;
 const PASSO_DOS_HORARIOS = 5 * MINUTO;
 /** Quem já se sentou na cadeira ainda pode ser registrado. */
 const TOLERANCIA_DE_ATRASO = 5 * MINUTO;
@@ -32,27 +31,6 @@ function totais(servicos: ServicoEscolhido[]) {
     precoTotal: Math.round(servicos.reduce((total, s) => total + s.preco, 0) * 100) / 100,
     duracaoTotal: servicos.reduce((total, s) => total + s.duracaoMin, 0),
   };
-}
-
-export interface Periodo {
-  inicio: Date;
-  fim: Date;
-}
-
-function expedienteDe(data: string): Periodo | null {
-  const dataUtc = new Date(`${data}T00:00:00Z`);
-  const diaDaSemana = dataUtc.getUTCDay();
-  if (diaDaSemana === 0) return null;
-
-  const meiaNoite = dataUtc.getTime() - FUSO_BRASILIA;
-  return {
-    inicio: new Date(meiaNoite + 8 * HORA),
-    fim: new Date(meiaNoite + (diaDaSemana === 6 ? 12 : 18) * HORA),
-  };
-}
-
-function haSobreposicao(a: Periodo, b: Periodo) {
-  return a.inicio < b.fim && a.fim > b.inicio;
 }
 
 /**
@@ -209,6 +187,7 @@ export class AgendamentosService {
     const horarios: Periodo[] = [];
     const expediente = expedienteDe(data);
     if (!expediente) return horarios;
+    const { almoco } = expediente;
 
     const ocupados = await this.prisma.agendamento.findMany({
       where: { ...ocupacao(empresaId, expediente, ignorarId), profissionalId },
@@ -220,6 +199,7 @@ export class AgendamentosService {
     for (let instante = expediente.inicio.getTime(); instante + duracao <= fechamento; instante += PASSO_DOS_HORARIOS) {
       if (comecouHaMuitoTempo(new Date(instante))) continue;
       const periodo = { inicio: new Date(instante), fim: new Date(instante + duracao) };
+      if (almoco && haSobreposicao(periodo, almoco)) continue;
       if (!ocupados.some((ocupado) => haSobreposicao(periodo, ocupado))) {
         horarios.push(periodo);
       }
@@ -246,6 +226,9 @@ export class AgendamentosService {
       throw new BadRequestException(
         'O atendimento precisa caber no expediente: de segunda a sexta, das 8h às 18h, e aos sábados, das 8h às 12h (Brasília).',
       );
+    }
+    if (expediente.almoco && haSobreposicao(periodo, expediente.almoco)) {
+      throw new BadRequestException('O horário de almoço é das 12h às 13h (Brasília). Escolha um horário fora desse intervalo.');
     }
 
     const conflito = await tx.agendamento.findFirst({

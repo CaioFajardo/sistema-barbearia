@@ -8,6 +8,7 @@ import {
   PrismaClient,
   type StatusAgendamento,
 } from '../src/generated/prisma/client.js';
+import { expedienteDe, FUSO_BRASILIA, haSobreposicao } from '../src/agendamentos/expediente.js';
 
 const prisma = new PrismaClient({
   adapter: new PrismaMariaDb(process.env.DATABASE_URL!),
@@ -54,8 +55,6 @@ const EMPRESAS = [
 
 const MINUTO = 60_000;
 const DIA = 24 * 60 * MINUTO;
-// Mesmo fuso usado pela API (UTC-03).
-const FUSO_BRASILIA = -3 * 60 * MINUTO;
 
 const diaEmBrasilia = (instante: number) =>
   new Date(instante + FUSO_BRASILIA).toISOString().slice(0, 10);
@@ -128,11 +127,14 @@ async function criarAgenda(empresaId: number) {
     // A empresa sem profissional desligado não tem esse histórico.
     if (!profissional) continue;
     const servico = servicos[i % servicos.length];
+    const fim = new Date(inicio.getTime() + servico.duracaoMin * MINUTO);
+    const almoco = expedienteDe(diaEmBrasilia(inicio.getTime()))?.almoco;
+    if (almoco && haSobreposicao({ inicio, fim }, almoco)) continue;
 
     await prisma.agendamento.create({
       data: {
         inicio,
-        fim: new Date(inicio.getTime() + servico.duracaoMin * MINUTO),
+        fim,
         status,
         motivoCancelamento,
         empresaId,

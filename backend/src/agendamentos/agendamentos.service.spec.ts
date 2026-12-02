@@ -138,6 +138,36 @@ describe('Marcação e remarcação', () => {
     await expect(novo({ clienteId: 2, inicio: horario('10:25').toISOString() })).rejects.toThrow(ConflictException);
   });
 
+  it('omite todo atendimento que sobrepõe o almoço nas consultas de horários', async () => {
+    const atual = marcado();
+    const data = '2027-01-05';
+    const consulta = { data, servicoIds: [1] };
+    const agendas = await Promise.all([
+      service.disponibilidade(7, consulta),
+      service.disponibilidade(7, { ...consulta, profissionalId: 1 }),
+      service.disponibilidadeDeRemarcacao(7, atual.id, { data, profissionalId: 1 }),
+    ]);
+
+    for (const { horarios } of agendas) {
+      expect(horarios).toContainEqual(expect.objectContaining({ inicio: horario('11:30'), fim: horario('12:00') }));
+      expect(inicios(horarios)).toContain(horario('13:00').getTime());
+      expect(horarios.every(({ inicio, fim }) => fim <= horario('12:00') || inicio >= horario('13:00'))).toBe(true);
+    }
+  });
+
+  it('recusa criar ou remarcar durante o almoço e aceita horários que encostam na pausa', async () => {
+    const atual = marcado();
+    await expect(novo({ inicio: horario('11:35').toISOString() })).rejects.toThrow('horário de almoço');
+    await expect(novo({ inicio: horario('12:00').toISOString() })).rejects.toThrow('horário de almoço');
+    await expect(remarcar(atual.id, '11:35')).rejects.toThrow('horário de almoço');
+    await expect(remarcar(atual.id, '12:45')).rejects.toThrow('horário de almoço');
+    expect(banco.agendamentos).toHaveLength(1);
+    expect(atual.inicio).toEqual(horario('10:00'));
+
+    await expect(novo({ inicio: horario('11:30').toISOString() })).resolves.toMatchObject({ fim: horario('12:00') });
+    await expect(remarcar(atual.id, '13:00')).resolves.toMatchObject({ inicio: horario('13:00') });
+  });
+
   it('remarca mantendo a duração, mesmo que o serviço tenha mudado', async () => {
     const atual = marcado({ fim: horario('10:40') });
     banco.servicos[0].duracaoMin = 90;

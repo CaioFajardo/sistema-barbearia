@@ -312,7 +312,7 @@ function FormularioAgendamento({ empresa }: { empresa: Empresa }) {
                   </option>
                 ))}
               </select>
-              <p className="mt-2 text-sm text-texto-secundario">Segunda a sexta, das 8h às 18h. Sábado, das 8h às 12h. Domingo fechado.</p>
+              <p className="mt-2 text-sm text-texto-secundario">Segunda a sexta, das 8h às 18h, com pausa para almoço das 12h às 13h. Sábado, das 8h às 12h. Domingo fechado.</p>
               {!consultaUrl && <p className="mt-2 text-sm text-texto-secundario">Selecione profissional, data e serviços.</p>}
               {consultaUrl && !consulta && <p role="status" className="mt-2 text-sm">Consultando horários…</p>}
               {consulta?.dados?.horarios.length === 0 && <p role="status" className="mt-2 text-sm">Não há horários livres para esta data com os serviços escolhidos.</p>}

@@ -247,7 +247,7 @@ Regras:
 - **Pendente** é todo agendamento ainda não finalizado, de qualquer data. **Atrasado** é o pendente cujo horário de término já passou. "Atrasado" e "Em andamento" são calculados, não gravados.
 - Remarcar vale para qualquer pendente. Muda profissional e horário; cliente, serviço, preço cobrado e duração continuam, mesmo que o serviço tenha sido editado ou inativado depois.
 - Concluído e Faltou só depois do início; Cancelado, a qualquer momento enquanto pendente. Os três são definitivos.
-- Expediente de todas as empresas: segunda a sexta das 8h às 18h, sábado das 8h às 12h, domingo fechado (horário de Brasília).
+- Expediente de todas as empresas no horário de Brasília. De segunda a sexta, das 8h às 18h, com pausa para almoço das 12h às 13h. Sábado das 8h às 12h. Domingo fechado.
 
 ## Decisões técnicas
 
