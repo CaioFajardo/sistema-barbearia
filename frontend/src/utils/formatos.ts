@@ -25,6 +25,16 @@ export function dataISO(valor: string) {
   return Number.isFinite(instante) && new Date(instante).toISOString().slice(0, 10) === iso ? iso : ''
 }
 
+export function erroDataAgendamento(data: string, hoje: string) {
+  if (!data) return 'Informe uma data válida no formato DD/MM/AAAA.'
+  if (data < hoje) return 'Escolha a data de hoje ou uma data futura.'
+  return ''
+}
+
+export function diaDeAgendaFechada(data: string) {
+  return new Date(data + 'T00:00:00Z').getUTCDay() === 0
+}
+
 /** Coloca as barras enquanto a data é digitada. */
 export function mascararData(valor: string) {
   const digitos = valor.replace(/\D/g, '').slice(0, 8)

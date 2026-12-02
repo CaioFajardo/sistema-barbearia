@@ -4,7 +4,9 @@ import type { Agendamento, Profissional } from '../../types'
 import {
   dataBR,
   dataISO,
+  diaDeAgendaFechada,
   diaEm,
+  erroDataAgendamento,
   formatarDataHora,
   formatarHora,
   formatarMoeda,
@@ -30,6 +32,8 @@ export default function ModalRemarcar({
   const ativo = useRef(true)
   const [hoje] = useState(() => diaEm(Date.now()))
   const [profissionais, setProfissionais] = useState<Profissional[]>()
+  const [erroProfissionais, setErroProfissionais] = useState('')
+  const [tentativaProfissionais, setTentativaProfissionais] = useState(0)
   const [profissionalId, setProfissionalId] = useState(String(agendamento.profissional?.id ?? ''))
   const [digitada, setDigitada] = useState(() => {
     const atual = diaEm(Date.parse(agendamento.inicio))
@@ -40,11 +44,11 @@ export default function ModalRemarcar({
   const [resultado, setResultado] = useState<{ chave: string; dados?: Disponibilidade; erro?: string }>()
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
+  const [tentouConfirmar, setTentouConfirmar] = useState(false)
 
   const data = dataISO(digitada)
-  const erroData = data && data < hoje
-    ? 'Escolha a data de hoje ou uma data futura.'
-    : digitada.length === 10 && !data ? 'Informe uma data válida.' : ''
+  const erroData = erroDataAgendamento(data, hoje)
+  const exibirErroData = (tentouConfirmar || digitada.length === 10) && Boolean(erroData)
   // O profissional atual pode ter sido inativado depois da marcação: aí é preciso escolher outro.
   const escolhido = profissionais?.some((p) => String(p.id) === profissionalId) ? profissionalId : ''
   const url = escolhido && data && !erroData
@@ -53,6 +57,15 @@ export default function ModalRemarcar({
   const chave = `${url}#${versao}`
   const consulta = url && resultado?.chave === chave ? resultado : undefined
   const horarioValido = consulta?.dados?.horarios.some((horario) => horario.inicio === inicio)
+  let ajudaHorario = tentouConfirmar && !horarioValido ? 'Selecione um horário disponível.' : ''
+  if (!url) ajudaHorario = 'Para consultar horários, selecione um profissional ativo e informe uma data válida.'
+  else if (!consulta) ajudaHorario = 'Consultando horários… Aguarde para escolher.'
+  else if (consulta.erro) ajudaHorario = 'Não foi possível consultar os horários. Consulte novamente.'
+  else if (consulta.dados?.horarios.length === 0) {
+    ajudaHorario = diaDeAgendaFechada(data)
+      ? 'A agenda fecha aos domingos. Escolha outra data.'
+      : 'Não há horário livre que comporte o atendimento. Tente outra data ou profissional.'
+  }
   const preco = agendamento.servicos.reduce((total, s) => total + s.precoCobrado, 0)
 
   useEffect(() => {
@@ -74,13 +87,13 @@ export default function ModalRemarcar({
         if (atual) setProfissionais(lista)
       },
       (falha: unknown) => {
-        if (atual) setErro(mensagemDeErro(falha))
+        if (atual) setErroProfissionais(mensagemDeErro(falha))
       },
     )
     return () => {
       atual = false
     }
-  }, [])
+  }, [tentativaProfissionais])
 
   useEffect(() => {
     if (!url) return
@@ -104,9 +117,17 @@ export default function ModalRemarcar({
     setErro('')
   }
 
-  async function confirmar(evento: FormEvent) {
+  async function confirmar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    if (enviando.current || !horarioValido) return
+    if (enviando.current) return
+    setTentouConfirmar(true)
+    if (!horarioValido) {
+      let campo = consulta?.dados?.horarios.length ? '#remarcar-horario' : '#ajuda-remarcar-horario'
+      if (!escolhido) campo = '#remarcar-profissional'
+      else if (erroData) campo = '#remarcar-data'
+      evento.currentTarget.querySelector<HTMLElement>(campo)?.focus()
+      return
+    }
     enviando.current = true
     setSalvando(true)
     setErro('')
@@ -118,7 +139,7 @@ export default function ModalRemarcar({
       if (ativo.current) aoSalvar(`Agendamento remarcado para ${formatarDataHora(novo.inicio)}.`)
     } catch (falha) {
       if (!ativo.current) return
-      setErro(mensagemDeErro(falha))
+      setErro(`Não foi possível remarcar o agendamento. ${mensagemDeErro(falha)}`)
       // Horário ocupado (409) ou vencido (400) nesse meio tempo: consulta de novo.
       if (falha instanceof ApiError && (falha.status === 409 || falha.status === 400)) {
         setInicio('')
@@ -140,7 +161,7 @@ export default function ModalRemarcar({
       }}
       className="m-auto w-[calc(100%-2rem)] max-w-md bg-superficie p-6 text-tinta shadow-xl backdrop:bg-sombra/50"
     >
-      <form onSubmit={confirmar} className="space-y-4">
+      <form noValidate onSubmit={confirmar} className="space-y-4">
         <div>
           <h2 id="titulo-remarcar" className="text-xl font-semibold">Remarcar agendamento</h2>
           <p className="mt-2">
@@ -156,25 +177,44 @@ export default function ModalRemarcar({
           <div>
             <label className="rotulo" htmlFor="remarcar-profissional">Profissional</label>
             <select id="remarcar-profissional" className="campo" required value={escolhido}
+              aria-describedby="ajuda-remarcar-profissional" aria-invalid={tentouConfirmar && !escolhido}
               onChange={(e) => trocar(() => setProfissionalId(e.target.value))}>
-              <option value="">{profissionais ? 'Selecione um profissional' : 'Carregando…'}</option>
+              <option value="">{profissionais ? 'Selecione um profissional' : erroProfissionais ? 'Lista indisponível' : 'Carregando…'}</option>
               {profissionais?.map((profissional) => (
                 <option key={profissional.id} value={profissional.id}>{profissional.nome}</option>
               ))}
             </select>
+            <div id="ajuda-remarcar-profissional">
+              {erroProfissionais && (
+                <div className="alerta-erro mt-2">
+                  <p role="alert">Não foi possível carregar os profissionais. {erroProfissionais}</p>
+                  <button type="button" className="mt-2 underline" onClick={() => {
+                    setErroProfissionais('')
+                    setTentativaProfissionais((n) => n + 1)
+                  }}>Tentar novamente</button>
+                </div>
+              )}
+              {profissionais?.length === 0 && <p className="mt-1 text-sm text-erro">É preciso ter um profissional ativo para remarcar.</p>}
+              {profissionais && profissionais.length > 0 && !escolhido && (
+                <p className="mt-1 text-sm text-erro">Selecione um profissional ativo para remarcar.</p>
+              )}
+            </div>
           </div>
 
           <div>
             <label className="rotulo" htmlFor="remarcar-data">Nova data</label>
             <input id="remarcar-data" className="campo" type="text" inputMode="numeric" required
-              placeholder="DD/MM/AAAA" aria-invalid={Boolean(erroData)} value={digitada}
+              placeholder="DD/MM/AAAA" aria-invalid={exibirErroData} aria-describedby="ajuda-remarcar-data" value={digitada}
               onChange={(e) => trocar(() => setDigitada(mascararData(e.target.value)))} />
-            {erroData && <p className="mt-1 text-sm text-erro">{erroData}</p>}
+            <p id="ajuda-remarcar-data" className={`mt-1 text-sm ${exibirErroData ? 'text-erro' : 'text-texto-secundario'}`}>
+              {exibirErroData ? erroData : 'Digite a nova data no formato DD/MM/AAAA.'}
+            </p>
           </div>
 
           <div>
             <label className="rotulo" htmlFor="remarcar-horario">Novo horário (Brasília)</label>
             <select id="remarcar-horario" className="campo" required value={horarioValido ? inicio : ''}
+              aria-describedby="ajuda-remarcar-horario" aria-invalid={tentouConfirmar && !horarioValido}
               disabled={!consulta?.dados?.horarios.length}
               onChange={(e) => {
                 setInicio(e.target.value)
@@ -185,11 +225,16 @@ export default function ModalRemarcar({
                 <option key={horario.inicio} value={horario.inicio}>{formatarHora(horario.inicio)}</option>
               ))}
             </select>
-            {url && !consulta && <p role="status" className="mt-1 text-sm">Consultando horários…</p>}
-            {consulta?.dados?.horarios.length === 0 && (
-              <p role="status" className="mt-1 text-sm">Não há horários livres nesta data.</p>
+            <p id="ajuda-remarcar-horario" role="status" tabIndex={-1}
+              className={`mt-1 text-sm ${tentouConfirmar && !horarioValido ? 'text-erro' : 'text-texto-secundario'}`}>
+              {ajudaHorario}
+            </p>
+            {consulta?.erro && (
+              <div className="alerta-erro mt-2">
+                <p role="alert">{consulta.erro}</p>
+                <button type="button" className="mt-2 underline" onClick={() => setVersao((v) => v + 1)}>Consultar novamente</button>
+              </div>
             )}
-            {consulta?.erro && <p role="alert" className="alerta-erro mt-2">{consulta.erro}</p>}
           </div>
         </fieldset>
 
@@ -199,7 +244,7 @@ export default function ModalRemarcar({
           <button type="button" className="btn-secundario" disabled={salvando} onClick={aoFechar}>
             Voltar
           </button>
-          <button type="submit" className="btn-primario" disabled={salvando || !horarioValido}>
+          <button type="submit" className="btn-primario" disabled={salvando}>
             {salvando ? 'Salvando…' : 'Confirmar remarcação'}
           </button>
         </div>

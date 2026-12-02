@@ -9,11 +9,12 @@ function normalizar(texto: string) {
 interface Props {
   clientes: Cliente[]
   clienteId: string
+  erro: string
   onSelecionar: (id: string) => void
   onNovoCliente: () => void
 }
 
-export default function SeletorCliente({ clientes, clienteId, onSelecionar, onNovoCliente }: Props) {
+export default function SeletorCliente({ clientes, clienteId, erro, onSelecionar, onNovoCliente }: Props) {
   const id = useId()
   const entrada = useRef<HTMLInputElement>(null)
   const [busca, setBusca] = useState('')
@@ -44,10 +45,11 @@ export default function SeletorCliente({ clientes, clienteId, onSelecionar, onNo
     <div className="relative" onBlur={(evento) => {
       if (!evento.currentTarget.contains(evento.relatedTarget)) fechar()
     }}>
-      <label htmlFor={id} className="rotulo">Cliente</label>
-      <div className="flex gap-2">
-        <input ref={entrada} id={id} className="campo" type="text" role="combobox"
+      <label htmlFor="cliente-agendamento" className="rotulo">Cliente</label>
+      <div className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
+        <input ref={entrada} id="cliente-agendamento" className="campo" type="text" role="combobox"
           aria-required="true" aria-autocomplete="list" aria-expanded={expandido}
+          aria-invalid={Boolean(erro)} aria-describedby={selecionado ? undefined : id + '-ajuda'}
           aria-controls={expandido ? id + '-opcoes' : undefined}
           aria-activedescendant={expandido && resultados[indice] ? id + '-opcao-' + resultados[indice].id : undefined}
           autoComplete="off" placeholder="Busque por nome ou telefone" readOnly={Boolean(selecionado)}
@@ -67,7 +69,8 @@ export default function SeletorCliente({ clientes, clienteId, onSelecionar, onNo
             }
             if (evento.key === 'Enter' && expandido) {
               evento.preventDefault()
-              if (resultados[indice]) selecionar(resultados[indice])
+              const cliente = resultados[indice] ?? (resultados.length === 1 ? resultados[0] : undefined)
+              if (cliente) selecionar(cliente)
               return
             }
             if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return
@@ -86,7 +89,19 @@ export default function SeletorCliente({ clientes, clienteId, onSelecionar, onNo
           entrada.current?.focus()
           setAberto(true)
         }}>Limpar</button>}
+        {!selecionado && <button type="button" className="btn-secundario shrink-0" onClick={() => {
+          setBusca('')
+          fechar()
+          onNovoCliente()
+        }}>Cadastrar cliente</button>}
       </div>
+      {!selecionado && (
+        <p id={id + '-ajuda'} className={'mt-1 text-sm ' + (erro ? 'text-erro' : 'text-texto-secundario')}>
+          {erro || (clientes.length
+            ? 'Selecione um cliente na lista de resultados.'
+            : 'Ainda não há clientes cadastrados. Cadastre um cliente para seguir.')}
+        </p>
+      )}
 
       {expandido && (
         <div className="absolute inset-x-0 z-10 mt-1 border border-linha bg-superficie shadow-lg">
@@ -101,13 +116,9 @@ export default function SeletorCliente({ clientes, clienteId, onSelecionar, onNo
               </li>
             ))}
           </ul>
-          {!resultados.length && <p role="status" className="px-3 py-2 text-sm text-texto-secundario">Nenhum cliente encontrado.</p>}
-          <button type="button" className="w-full border-t border-linha px-3 py-2 text-left text-sm font-medium hover:bg-neutro"
-            onClick={() => {
-              setBusca('')
-              fechar()
-              onNovoCliente()
-            }}>Cadastrar novo cliente</button>
+          {!resultados.length && <p role="status" className="px-3 py-2 text-sm text-texto-secundario">
+            Nenhum cliente encontrado. Tente outro nome ou telefone, ou use Cadastrar cliente.
+          </p>}
         </div>
       )}
     </div>

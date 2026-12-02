@@ -39,7 +39,7 @@ export class ApiError extends Error {
 
 /** Texto legível para exibir qualquer erro capturado em um `catch`. */
 export function mensagemDeErro(erro: unknown): string {
-  return erro instanceof ApiError ? erro.message : 'Ocorreu um erro inesperado.'
+  return erro instanceof ApiError ? erro.message : 'Ocorreu um erro inesperado. Tente novamente.'
 }
 
 // Mensagens que o NestJS e o class-validator geram em inglês
@@ -70,10 +70,12 @@ function traduzir(mensagem: string): string {
 function extrairMensagem(corpo: unknown, status: number): string {
   const mensagem = (corpo as { message?: string | string[] } | null)?.message
   const lista = (Array.isArray(mensagem) ? mensagem : [mensagem]).filter(
-    (m): m is string => Boolean(m),
+    (m): m is string => typeof m === 'string' && Boolean(m.trim()),
   )
-  if (lista.length === 0) return `A API respondeu com erro ${status}.`
-  return lista.map((m) => traduzir(m.trim())).join(' • ')
+  if (lista.length > 0) return lista.map((m) => traduzir(m.trim())).join(' • ')
+  if (status === 503) return 'O serviço está temporariamente indisponível. Tente novamente em instantes.'
+  if (status >= 500) return 'O servidor não conseguiu processar a solicitação. Tente novamente em instantes.'
+  return `O servidor recusou a solicitação (erro ${status}).`
 }
 
 type OpcoesRequisicao = { empresaId: number }
@@ -98,9 +100,9 @@ async function requisitar<T>(metodo: string, caminho: string, dados?: unknown, o
   } catch (erro) {
     const demorou = erro instanceof DOMException && erro.name === 'TimeoutError'
     const mensagem = demorou
-      ? 'A API demorou demais para responder.' +
+      ? 'O servidor demorou demais para responder.' +
         (metodo === 'GET' ? '' : ' Confira se a alteração foi salva antes de repetir.')
-      : `Não foi possível conectar à API em ${API_URL}. Verifique se o back-end está rodando.`
+      : 'Não foi possível conectar ao servidor. Verifique a conexão e tente novamente.'
     avisoDeConexao.emitir(mensagem)
     throw new ApiError(mensagem, 0)
   }

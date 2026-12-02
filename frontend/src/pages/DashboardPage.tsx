@@ -1,52 +1,51 @@
-import { Plus } from 'lucide-react'
+import { ArrowRight, CalendarClock, ChevronDown, CircleAlert, Plus, RefreshCw, Scissors } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import CartaoAgendamento from '../components/CartaoAgendamento'
+import { Link } from 'react-router-dom'
+import Disponibilidade from '../components/dashboard/Disponibilidade'
 import ModalFinalizar, { type Acao } from '../components/dashboard/ModalFinalizar'
 import ModalRemarcar from '../components/dashboard/ModalRemarcar'
 import { useEmpresa } from '../contexts/EmpresaContext'
 import { api, CHAVE_EMPRESA_ID, mensagemDeErro } from '../services/api'
-import type { Agendamento, Profissional } from '../types'
-import { diaEm } from '../utils/formatos'
-import { situacaoDe, type Situacao } from '../utils/situacao'
+import type { Agendamento } from '../types'
+import { dataBR, diaEm, formatarHora, formatarMoeda } from '../utils/formatos'
+import { situacaoDe } from '../utils/situacao'
 
-const fuso = 'America/Sao_Paulo'
-const formatadorHora = new Intl.DateTimeFormat('pt-BR', { timeZone: fuso, timeStyle: 'short' })
-const minuto = 60_000
-const passo = 5 * minuto
+const dataDoPainel = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
 
-function janelasLivres(profissional: Profissional, reservas: Agendamento[], agora: number) {
-  const dia = diaEm(agora)
-  const meiaNoite = Date.parse(dia + 'T00:00:00-03:00')
-  const semana = new Date(meiaNoite).getUTCDay()
-  const janelas: { inicio: number; fim: number }[] = []
-  if (semana === 0) return janelas
-  const abertura = meiaNoite + 480 * minuto
-  const limite = Math.min(agora + 90 * minuto, meiaNoite + (semana === 6 ? 720 : 1080) * minuto)
-  const ocupados = reservas.filter((item) => item.status === 'AGENDADO' && item.profissional?.id === profissional.id)
-  for (let inicio = Math.max(abertura, Math.floor(agora / passo) * passo + passo); inicio + passo <= limite; inicio += passo) {
-    const fim = inicio + passo
-    if (ocupados.some((item) => inicio < Date.parse(item.fim) && fim > Date.parse(item.inicio))) continue
-    const anterior = janelas.at(-1)
-    if (anterior?.fim === inicio) anterior.fim = fim
-    else janelas.push({ inicio, fim })
-  }
-  return janelas
+const indicadores = [
+  { id: 'hoje', rotulo: 'Próximos hoje', Icone: CalendarClock },
+  { id: 'andamento', rotulo: 'Em andamento', Icone: Scissors },
+  { id: 'atrasados', rotulo: 'Atrasados', Icone: CircleAlert },
+] as const
+
+type Fila = (typeof indicadores)[number]['id'] | 'futuros'
+
+const filas: Record<Fila, { titulo: string; vazio: string }> = {
+  hoje: { titulo: 'Próximos atendimentos de hoje', vazio: 'Nenhum outro atendimento marcado para hoje.' },
+  andamento: { titulo: 'Atendimentos em andamento', vazio: 'Nenhum atendimento em andamento.' },
+  atrasados: { titulo: 'Agendamentos atrasados', vazio: 'Nenhum horário encerrado aguardando registro.' },
+  futuros: { titulo: 'Agendamentos dos próximos dias', vazio: 'Nenhum atendimento marcado para os próximos dias.' },
 }
+
+const porPagina = 6
 
 export default function DashboardPage() {
   const { empresa } = useEmpresa()
-  // Uma troca de empresa descarta lista, requisições e modal anteriores.
-  return empresa ? (
-    <DashboardEmpresa key={empresa.id} empresaId={empresa.id} nome={empresa.nome} />
-  ) : null
+  return empresa ? <DashboardEmpresa key={empresa.id} empresaId={empresa.id} /> : null
 }
 
-function DashboardEmpresa({ empresaId, nome }: { empresaId: number; nome: string }) {
+function DashboardEmpresa({ empresaId }: { empresaId: number }) {
   const [agora, setAgora] = useState(Date.now)
   const [versao, setVersao] = useState(0)
   const [aviso, setAviso] = useState('')
-  const navigate = useNavigate()
+  const [fila, setFila] = useState<Fila>('hoje')
+  const [pagina, setPagina] = useState(0)
+  const [verDisponibilidade, setVerDisponibilidade] = useState(false)
 
   useEffect(() => {
     const timer = window.setInterval(() => setAgora(Date.now()), 15_000)
@@ -59,92 +58,65 @@ function DashboardEmpresa({ empresaId, nome }: { empresaId: number; nome: string
     setVersao((v) => v + 1)
   }
 
+  function abrirFila(proximaFila: Fila) {
+    setFila(proximaFila)
+    setPagina(0)
+  }
+
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="@container mx-auto max-w-6xl space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Dashboard operacional</h1>
-          <p className="mt-1 text-texto-secundario">{nome}</p>
+          <h1 className="text-2xl font-bold tracking-tight">Resumo do dia</h1>
+          <p className="mt-1 text-sm text-texto-secundario first-letter:uppercase">{dataDoPainel.format(agora)}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-secundario" onClick={() => atualizar()}>
-            Atualizar
+            <RefreshCw size={14} aria-hidden="true" /> Atualizar
           </button>
-          <button type="button" className="btn-primario" onClick={() => navigate('/agendamentos/novo')}>
-            <Plus size={16} /> Novo agendamento
-          </button>
+          <Link className="btn-primario" to="/agendamentos/novo">
+            <Plus size={16} aria-hidden="true" /> Novo agendamento
+          </Link>
         </div>
-      </div>
+      </header>
 
-      {aviso && <p role="status" className="border border-sucesso bg-superficie p-3 text-sucesso">{aviso}</p>}
-      <Pendentes key={versao} empresaId={empresaId} agora={agora} aoAtualizar={atualizar} />
+      {aviso && <p role="status" className="border border-sucesso bg-superficie p-3 text-sm text-sucesso">{aviso}</p>}
+      <Painel
+        key={versao}
+        empresaId={empresaId}
+        agora={agora}
+        fila={fila}
+        pagina={pagina}
+        aoAbrirFila={abrirFila}
+        aoMudarPagina={setPagina}
+        aoAtualizar={atualizar}
+        verDisponibilidade={verDisponibilidade}
+        aoAlternarDisponibilidade={() => setVerDisponibilidade((aberta) => !aberta)}
+      />
     </section>
   )
 }
 
-function Disponibilidade({ reservas, agora }: { reservas: Agendamento[]; agora: number }) {
-  const [profissionais, setProfissionais] = useState<Profissional[]>()
-  const [erro, setErro] = useState('')
-
-  useEffect(() => {
-    let atual = true
-    api
-      .get<Profissional[]>('/profissionais?ativos=true')
-      .then((lista) => {
-        if (atual) setProfissionais(lista)
-      })
-      .catch((falha: unknown) => {
-        if (atual) setErro(mensagemDeErro(falha))
-      })
-    return () => {
-      atual = false
-    }
-  }, [])
-
-  const livres = profissionais
-    ?.map((profissional) => ({
-      profissional,
-      janelas: janelasLivres(profissional, reservas, agora),
-    }))
-    .filter(({ janelas }) => janelas.length)
-    .sort((a, b) => a.janelas[0].inicio - b.janelas[0].inicio || a.profissional.nome.localeCompare(b.profissional.nome))
-
-  return (
-    <section className="cartao space-y-3">
-      <div>
-        <h2 className="font-semibold">Profissionais disponíveis nos próximos 90 minutos</h2>
-        <p className="mt-1 text-sm text-texto-secundario">
-          {formatadorHora.format(agora)} – {formatadorHora.format(agora + 90 * minuto)} · horário de Brasília
-        </p>
-      </div>
-      {erro && <p role="alert" className="alerta-erro">{erro}</p>}
-      {!erro && !profissionais && <p role="status" className="text-sm">Consultando disponibilidade…</p>}
-      {livres?.length === 0 && <p className="text-sm text-texto-secundario">Nenhum profissional com horário livre nesse período.</p>}
-      {livres && livres.length > 0 && (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {livres.map(({ profissional, janelas }) => (
-            <li key={profissional.id} className="border border-linha px-3 py-2">
-              <p className="font-medium">{profissional.nome}</p>
-              <p className="text-sm text-sucesso">
-                {janelas.map(({ inicio, fim }) => formatadorHora.format(inicio) + '–' + formatadorHora.format(fim)).join(' · ')}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-/** Todos os agendamentos ainda não finalizados, de qualquer data. */
-function Pendentes({
+function Painel({
   empresaId,
   agora,
+  fila,
+  pagina,
+  aoAbrirFila,
+  aoMudarPagina,
   aoAtualizar,
+  verDisponibilidade,
+  aoAlternarDisponibilidade,
 }: {
   empresaId: number
   agora: number
+  fila: Fila
+  pagina: number
+  aoAbrirFila: (fila: Fila) => void
+  aoMudarPagina: (pagina: number) => void
   aoAtualizar: (mensagem?: string) => void
+  verDisponibilidade: boolean
+  aoAlternarDisponibilidade: () => void
 }) {
   const [itens, setItens] = useState<Agendamento[]>()
   const [erro, setErro] = useState('')
@@ -167,109 +139,146 @@ function Pendentes({
     }
   }, [empresaId])
 
-  if (erro)
+  if (erro) {
     return (
-      <div role="alert" className="alerta-erro">
+      <div role="alert" className="alerta-erro flex flex-wrap items-center gap-3">
         {erro}
-        <button type="button" className="btn-secundario ml-3" onClick={() => aoAtualizar()}>
+        <button type="button" className="btn-secundario" onClick={() => aoAtualizar()}>
           Tentar novamente
         </button>
       </div>
     )
-  if (!itens)
-    return (
-      <p role="status" className="cartao">
-        Carregando agendamentos…
-      </p>
-    )
+  }
+  if (!itens) return <p role="status" className="cartao">Carregando agendamentos…</p>
 
   const hoje = diaEm(agora)
-  const classificados = itens.map((item) => ({ item, situacao: situacaoDe(item, agora) }))
-  const com = (situacao: Situacao) => classificados.filter((c) => c.situacao === situacao)
-  const diaDe = (item: Agendamento) => diaEm(Date.parse(item.inicio))
-  const secoes = [
-    { titulo: 'Atrasados', vazio: 'Nenhum agendamento atrasado.', lista: com('Atrasado') },
-    { titulo: 'Em andamento', vazio: 'Nenhum atendimento em andamento.', lista: com('Em andamento') },
-    {
-      titulo: 'Hoje',
-      vazio: 'Nada mais marcado para hoje.',
-      lista: com('Agendado').filter(({ item }) => diaDe(item) === hoje),
-    },
-    {
-      titulo: 'Próximos dias',
-      vazio: 'Nada marcado para os próximos dias.',
-      lista: com('Agendado').filter(({ item }) => diaDe(item) > hoje),
-    },
-  ]
+  const listas: Record<Fila, Agendamento[]> = { hoje: [], andamento: [], atrasados: [], futuros: [] }
+  for (const item of itens) {
+    const situacao = situacaoDe(item, agora)
+    if (situacao === 'Atrasado') listas.atrasados.push(item)
+    if (situacao === 'Em andamento') listas.andamento.push(item)
+    if (situacao === 'Agendado') {
+      const destino = diaEm(Date.parse(item.inicio)) === hoje ? 'hoje' : 'futuros'
+      listas[destino].push(item)
+    }
+  }
+  const lista = listas[fila]
+  const totalPaginas = Math.max(1, Math.ceil(lista.length / porPagina))
+  const paginaAtual = Math.min(pagina, totalPaginas - 1)
+  const inicioPagina = paginaAtual * porPagina
+  const visiveis = lista.slice(inicioPagina, inicioPagina + porPagina)
 
   return (
-    <div className="space-y-5">
-      <Disponibilidade reservas={itens} agora={agora} />
-
-      {secoes.map(({ titulo, vazio, lista }) => {
-        const urgente = titulo === 'Atrasados' && lista.length > 0
-        return (
-          <section key={titulo} className="space-y-3">
-            <h2 className={`flex items-center gap-2 text-lg font-semibold ${urgente ? 'text-erro' : ''}`}>
-              {titulo}
-              <span
-                className={`px-2.5 py-0.5 text-sm ${
-                  urgente ? 'bg-erro text-white' : 'bg-neutro text-texto'
-                }`}
-              >
-                {lista.length}
+    <>
+      <div role="group" aria-label="Filtrar atendimentos" className="grid gap-2 @sm:grid-cols-3">
+        {indicadores.map(({ id, rotulo, Icone }) => {
+          const urgente = id === 'atrasados' && listas.atrasados.length > 0
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={id === fila}
+              aria-controls="fila-atendimentos"
+              onClick={() => aoAbrirFila(id)}
+              className={`flex min-w-0 cursor-pointer items-center gap-3 border border-b-2 bg-superficie px-3 py-2 text-left hover:bg-suave @lg:px-4 @lg:py-3 ${
+                id === fila ? 'border-linha border-b-acao-escura' : 'border-linha'
+              }`}
+            >
+              <Icone size={18} aria-hidden="true" className={`shrink-0 ${urgente ? 'text-erro' : 'text-icone'}`} />
+              <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 @sm:block">
+                <span className="block text-sm font-medium text-texto-secundario">{rotulo}</span>
+                <span className={`block text-2xl font-semibold tabular-nums ${urgente ? 'text-erro' : 'text-tinta'}`}>
+                  {listas[id].length}
+                </span>
               </span>
-            </h2>
-            {urgente && (
-              <p className="text-sm text-erro">
-                O horário já terminou. Registre se o atendimento foi concluído, se houve falta ou cancele.
-              </p>
-            )}
-            {lista.length === 0 && <p className="text-sm text-texto-secundario">{vazio}</p>}
-            {lista.map(({ item, situacao }) => {
-              const botao = (acao: Acao, texto: string, classe: string) => (
-                <button
-                  type="button"
-                  className={classe}
-                  aria-label={`${texto}: ${item.cliente?.nome ?? 'cliente indisponível'}`}
-                  onClick={() => setSelecionado({ agendamento: item, acao })}
-                >
-                  {texto}
-                </button>
-              )
-              return (
-                <CartaoAgendamento key={item.id} agendamento={item} situacao={situacao}>
-                  <button
-                    type="button"
-                    className="btn-secundario"
-                    aria-label={`Remarcar: ${item.cliente?.nome ?? 'cliente indisponível'}`}
-                    onClick={() => setRemarcando(item)}
-                  >
-                    Remarcar
-                  </button>
-                  {botao('CANCELADO', 'Cancelar', 'btn-secundario')}
-                  {/* A API recusa concluir ou marcar falta antes do início. */}
-                  {Date.parse(item.inicio) <= agora && (
-                    <>
-                      {botao('FALTOU', 'Não compareceu', 'btn-secundario')}
-                      {botao('CONCLUIDO', 'Concluir', 'btn-primario')}
-                    </>
-                  )}
-                </CartaoAgendamento>
-              )
-            })}
-          </section>
-        )
-      })}
+            </button>
+          )
+        })}
+      </div>
+
+      <section id="fila-atendimentos" aria-labelledby="titulo-fila" className="border border-linha bg-superficie">
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+          <h2 id="titulo-fila" className="text-lg font-semibold">{filas[fila].titulo}</h2>
+          <Link to="/agendamentos" className="inline-flex items-center gap-1.5 text-sm font-medium text-acao-escura hover:underline">
+            Abrir agenda <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </header>
+
+        {visiveis.length === 0 ? (
+          <p className="border-t border-linha px-4 py-5 text-sm text-texto-secundario">{filas[fila].vazio}</p>
+        ) : (
+          <ul className="divide-y divide-linha border-t border-linha">
+            {visiveis.map((item) => (
+              <LinhaAtendimento
+                key={item.id}
+                item={item}
+                mostrarData={diaEm(Date.parse(item.inicio)) !== hoje}
+                podeFinalizar={Date.parse(item.inicio) <= agora}
+                aoRemarcar={() => setRemarcando(item)}
+                aoFinalizar={(acao) => setSelecionado({ agendamento: item, acao })}
+              />
+            ))}
+          </ul>
+        )}
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-linha px-4 py-2.5">
+          <button
+            type="button"
+            className="cursor-pointer text-sm font-medium text-acao-escura hover:underline"
+            aria-controls="fila-atendimentos"
+            onClick={() => aoAbrirFila(fila === 'futuros' ? 'hoje' : 'futuros')}
+          >
+            {fila === 'futuros' ? 'Voltar para hoje' : 'Ver próximos dias'}
+          </button>
+          {totalPaginas > 1 && (
+            <div role="group" aria-label="Paginação da fila" className="flex flex-wrap items-center gap-2">
+              <span role="status" className="mr-1 text-sm text-texto-secundario">
+                {inicioPagina + 1}–{inicioPagina + visiveis.length} de {lista.length}
+              </span>
+              <button
+                type="button"
+                className="btn-secundario"
+                disabled={paginaAtual === 0}
+                onClick={() => aoMudarPagina(paginaAtual - 1)}
+              >
+                Anterior
+              </button>
+              <button
+                type="button"
+                className="btn-secundario"
+                disabled={paginaAtual + 1 === totalPaginas}
+                onClick={() => aoMudarPagina(paginaAtual + 1)}
+              >
+                Próxima
+              </button>
+            </div>
+          )}
+        </footer>
+      </section>
+
+      <section className="border border-linha bg-superficie">
+        <h2>
+          <button
+            type="button"
+            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold hover:bg-suave"
+            aria-expanded={verDisponibilidade}
+            aria-controls="disponibilidade-equipe"
+            onClick={aoAlternarDisponibilidade}
+          >
+            Disponibilidade da equipe nos próximos 90 minutos
+            <ChevronDown size={16} aria-hidden="true" className={verDisponibilidade ? 'shrink-0 rotate-180' : 'shrink-0'} />
+          </button>
+        </h2>
+        <div id="disponibilidade-equipe" hidden={!verDisponibilidade}>
+          {verDisponibilidade && <Disponibilidade reservas={itens} agora={agora} />}
+        </div>
+      </section>
 
       {remarcando && (
         <ModalRemarcar
           agendamento={remarcando}
           aoFechar={() => setRemarcando(undefined)}
-          aoSalvar={(mensagem) => {
-            setRemarcando(undefined)
-            aoAtualizar(mensagem)
-          }}
+          aoSalvar={aoAtualizar}
         />
       )}
 
@@ -278,12 +287,65 @@ function Pendentes({
           agendamento={selecionado.agendamento}
           acao={selecionado.acao}
           aoFechar={() => setSelecionado(undefined)}
-          aoSalvar={(mensagem) => {
-            setSelecionado(undefined)
-            aoAtualizar(mensagem)
-          }}
+          aoSalvar={aoAtualizar}
         />
       )}
-    </div>
+    </>
+  )
+}
+
+function LinhaAtendimento({
+  item,
+  mostrarData,
+  podeFinalizar,
+  aoRemarcar,
+  aoFinalizar,
+}: {
+  item: Agendamento
+  mostrarData: boolean
+  podeFinalizar: boolean
+  aoRemarcar: () => void
+  aoFinalizar: (acao: Acao) => void
+}) {
+  const cliente = item.cliente?.nome ?? 'Cliente indisponível'
+  const profissional = item.profissional?.nome ?? 'Profissional indisponível'
+  const servicos = item.servicos.map(({ servico }) => servico?.nome ?? 'Serviço indisponível').join(', ')
+  const valor = item.servicos.reduce((total, servico) => total + servico.precoCobrado, 0)
+
+  return (
+    <li>
+      <details name="detalhes-atendimento" className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-2.5 hover:bg-suave [&::-webkit-details-marker]:hidden">
+          <span className="w-15 shrink-0 text-sm font-semibold tabular-nums">
+            <time dateTime={item.inicio}>{formatarHora(item.inicio)}</time>
+            {mostrarData && (
+              <span className="block text-xs font-normal text-texto-secundario">
+                {dataBR(diaEm(Date.parse(item.inicio)))}
+              </span>
+            )}
+          </span>
+          <span className="grid min-w-0 flex-1 gap-x-3 @md:grid-cols-2 @md:items-center">
+            <span className="wrap-break-word text-sm font-semibold">{cliente}</span>
+            <span className="wrap-break-word text-sm text-texto-secundario">{profissional}</span>
+          </span>
+          <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-icone group-open:rotate-180" />
+        </summary>
+        <div className="space-y-2 bg-suave px-4 pb-3 pt-2 @md:pl-[5.5rem]">
+          <p className="text-sm text-texto-secundario">
+            {formatarHora(item.inicio)}–{formatarHora(item.fim)} · {servicos || 'Sem serviços'} · {formatarMoeda(valor)}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {podeFinalizar && (
+              <>
+                <button type="button" className="btn-primario" onClick={() => aoFinalizar('CONCLUIDO')}>Concluir</button>
+                <button type="button" className="btn-secundario" onClick={() => aoFinalizar('FALTOU')}>Registrar falta</button>
+              </>
+            )}
+            <button type="button" className="btn-secundario" onClick={aoRemarcar}>Remarcar</button>
+            <button type="button" className="btn-secundario" onClick={() => aoFinalizar('CANCELADO')}>Cancelar</button>
+          </div>
+        </div>
+      </details>
+    </li>
   )
 }

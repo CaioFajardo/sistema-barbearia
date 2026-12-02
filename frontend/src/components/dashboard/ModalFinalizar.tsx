@@ -38,11 +38,13 @@ export default function ModalFinalizar({
   aoSalvar: (mensagem: string) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const campoMotivo = useRef<HTMLTextAreaElement>(null)
   const enviando = useRef(false)
   const ativo = useRef(true)
   const [salvando, setSalvando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState('')
+  const [motivoInvalido, setMotivoInvalido] = useState(false)
   const textos = TEXTOS[acao]
   const cancelando = acao === 'CANCELADO'
 
@@ -59,7 +61,12 @@ export default function ModalFinalizar({
   }, [])
 
   async function confirmar() {
-    if (enviando.current || (cancelando && !motivo.trim())) return
+    if (enviando.current) return
+    if (cancelando && !motivo.trim()) {
+      setMotivoInvalido(true)
+      campoMotivo.current?.focus()
+      return
+    }
     enviando.current = true
     setSalvando(true)
     setErro('')
@@ -101,8 +108,15 @@ export default function ModalFinalizar({
       {cancelando && (
         <>
           <label className="rotulo mt-4" htmlFor="motivo-cancelamento">Motivo do cancelamento</label>
-          <textarea id="motivo-cancelamento" className="campo" rows={3} required maxLength={500}
-            autoFocus disabled={salvando} value={motivo} onChange={(evento) => setMotivo(evento.target.value)} />
+          <textarea ref={campoMotivo} id="motivo-cancelamento" className="campo" rows={3} required maxLength={500}
+            aria-invalid={motivoInvalido} aria-describedby={motivoInvalido ? 'erro-motivo-cancelamento' : undefined}
+            autoFocus disabled={salvando} value={motivo} onChange={(evento) => {
+              setMotivo(evento.target.value)
+              if (evento.target.value.trim()) setMotivoInvalido(false)
+            }} />
+          {motivoInvalido && <p id="erro-motivo-cancelamento" role="alert" className="mt-1 text-sm text-erro">
+            Informe o motivo para confirmar o cancelamento.
+          </p>}
         </>
       )}
       {erro && (
@@ -117,7 +131,7 @@ export default function ModalFinalizar({
         <button
           type="button"
           className={acao === 'CONCLUIDO' ? 'btn-primario' : 'btn-perigo'}
-          disabled={salvando || (cancelando && !motivo.trim())}
+          disabled={salvando}
           onClick={confirmar}
         >
           {salvando ? 'Salvando…' : textos.confirmar}

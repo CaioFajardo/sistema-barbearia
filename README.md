@@ -31,7 +31,9 @@ pnpm db:seed              # dados de demonstração (datas relativas a hoje)
 pnpm start:dev
 ```
 
-Para refazer a agenda de exemplo em outro dia (apaga os agendamentos **das duas empresas de demonstração**):
+O seed cadastra quatro barbearias fictícias. Na Agenda e no Dashboard, os exemplos incluem horários atrasados e futuros, atendimentos concluídos, faltas, cancelamentos com motivo e agendamentos com mais de um serviço. Os horários do dia dependem de quando o seed é executado e do expediente.
+
+Para atualizar as datas de exemplo, `RECRIAR_AGENDA=1` apaga e recria os agendamentos **das quatro empresas de demonstração**, incluindo marcações feitas manualmente nelas. A execução padrão preenche apenas agendas vazias.
 
 ```bash
 RECRIAR_AGENDA=1 pnpm db:seed              # Git Bash, Linux ou macOS
