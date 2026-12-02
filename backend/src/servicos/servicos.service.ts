@@ -60,7 +60,7 @@ export class ServicosService {
     })
 
     if (usos > 0) {
-      throw new ConflictException('Serviço já utilizado em agendamentos. Desative-o com PATCH { ativo: false }')
+      throw new ConflictException('O serviço já foi usado em agendamentos e não pode ser excluído. Inative-o.')
     }
 
     return this.prisma.servico.delete({

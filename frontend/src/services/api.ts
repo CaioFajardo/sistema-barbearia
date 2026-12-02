@@ -44,7 +44,7 @@ export function mensagemDeErro(erro: unknown): string {
 
 // Mensagens que o NestJS e o class-validator geram em inglês
 const TRADUCOES: [RegExp, string][] = [
-  [/^Internal server error$/, 'Erro interno no servidor. Veja o terminal do back-end.'],
+  [/^Internal server error$/, 'Erro interno no servidor. Tente novamente em instantes.'],
   [/^Cannot (\w+) (.+)$/, 'Recurso ainda não disponível na API ($1 $2).'],
   [/^Validation failed.*$/, 'Identificador inválido.'],
   [/^each value in (\w+) must be an integer number$/, 'Todos os itens de "$1" devem ser números inteiros.'],

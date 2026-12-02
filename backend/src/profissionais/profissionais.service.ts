@@ -60,7 +60,7 @@ export class ProfissionaisService {
     })
 
     if (totalAgendamentos > 0) {
-      throw new ConflictException('O profissional possui agendamentos. Desative-o com PATCH { ativo: false }')
+      throw new ConflictException('O profissional tem agendamentos e não pode ser excluído. Inative-o.')
     }
 
     return this.prisma.profissional.delete({ where: { empresaId, id } })

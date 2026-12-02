@@ -21,7 +21,8 @@ export default function SeletorCliente({ clientes, clienteId, onSelecionar, onNo
   const [indice, setIndice] = useState(-1)
   const selecionado = clientes.find((cliente) => String(cliente.id) === clienteId)
   const termo = normalizar(busca.trim())
-  const telefone = termo.replace(/\D/g, '')
+  // Só procura no telefone quando o termo não tem letras.
+  const telefone = /\p{L}/u.test(termo) ? '' : termo.replace(/\D/g, '')
   const resultados = clientes.filter((cliente) =>
     normalizar(cliente.nome).includes(termo) ||
     (telefone && cliente.telefone.replace(/\D/g, '').includes(telefone)),

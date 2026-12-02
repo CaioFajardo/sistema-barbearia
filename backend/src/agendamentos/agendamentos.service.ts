@@ -193,7 +193,7 @@ export class AgendamentosService {
       throw new NotFoundException('Profissional não encontrado nesta empresa');
     }
     if (!profissional.ativo) {
-      throw new NotFoundException('Profissional inativo não recebe agendamentos');
+      throw new BadRequestException('Profissional inativo não recebe agendamentos');
     }
   }
 
