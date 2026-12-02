@@ -36,6 +36,13 @@ RECRIAR_AGENDA=1 pnpm db:seed              # Git Bash, Linux ou macOS
 $env:RECRIAR_AGENDA=1; pnpm db:seed        # PowerShell; depois: Remove-Item Env:RECRIAR_AGENDA
 ```
 
+Testes, na pasta `backend/`:
+
+```bash
+pnpm test         # unitários, sem banco
+pnpm test:e2e     # usa o banco da DATABASE_URL
+```
+
 ## Front-end (em outro terminal)
 
 ```bash
@@ -63,6 +70,116 @@ Regras:
 - Profissional ou serviço inativo é recusado em `POST /agendamentos`.
 - Inativar não altera nem cancela agendamentos existentes.
 - O preço de cada serviço é copiado para `precoCobrado` quando o agendamento é criado. **Telas e relatórios de agendamentos devem usar `precoCobrado`, nunca `servico.preco`.**
+
+## Agendamentos
+
+Todas as rotas exigem o header `x-empresa-id`.
+
+| Rota | Efeito |
+| --- | --- |
+| `GET /agendamentos` | Lista por situação: `filtro=pendentes` (padrão), `atrasados` ou `todos`; `data=AAAA-MM-DD` limita a um dia. |
+| `GET /agendamentos/disponibilidade` | Horários livres para `profissionalId`, `data` e `servicoIds`. |
+| `POST /agendamentos` | Marca: `clienteId`, `profissionalId`, `servicoIds` (um) e `inicio`. |
+| `PATCH /agendamentos/:id/status` | Finaliza como `CONCLUIDO`, `FALTOU` ou `CANCELADO` (com `motivoCancelamento`). |
+
+Regras:
+
+- **Pendente** é todo agendamento ainda não finalizado, de qualquer data. **Atrasado** é o pendente cujo horário de término já passou. "Atrasado" e "Em andamento" são calculados, não gravados.
+- Concluído e Faltou só depois do início; Cancelado, a qualquer momento enquanto pendente. Os três são definitivos.
+- Expediente de todas as empresas: segunda a sexta das 8h às 18h, sábado das 8h às 12h, domingo fechado (horário de Brasília).
+
+## Respostas às perguntas de produto
+
+Cada resposta registra a solução adotada e o que foi descartado, com o motivo. Profissionais e serviços estão em [Decisões do projeto](#decisões-do-projeto).
+
+### O atendente
+
+**Premissa:** é quem fica na recepção, recebe pedidos por telefone, WhatsApp e balcão, às vezes de mais de uma barbearia, e é interrompido com frequência. O que mais atrapalha é procurar informação enquanto o cliente espera.
+
+**Adotado:**
+
+- Menu com os submenus sempre abertos e marcação em uma única tela.
+- O nome da empresa ativa fica em destaque no topo do menu, em todas as telas. "Alterar empresa" fica no fim do menu.
+- Se errar de empresa, nada se mistura: cada uma só enxerga os próprios dados. Um agendamento marcado na empresa errada é cancelado com o motivo e refeito na certa.
+
+**Descartado:**
+
+- Submenus recolhíveis: um clique a mais para cada ação.
+- Pedir confirmação da empresa a cada gravação: atrasaria todos os atendimentos para prevenir um erro raro.
+
+### Dashboard
+
+**Adotado:**
+
+- Mostra todos os pendentes, de qualquer data, em quatro grupos: Atrasados, Em andamento, Hoje e Próximos dias. A ordem é a mesma de manhã e à tarde, e os agendamentos mudam de grupo conforme o relógio.
+- O que pede ação urgente são os atrasados: vêm primeiro na lista, em vermelho e com contador. Cada um precisa ser concluído, marcado como falta ou cancelado.
+- Os profissionais livres nos próximos 90 minutos aparecem no topo, para responder "tem horário agora?".
+- O histórico fica na Agenda, consultada por dia.
+
+**Descartado:**
+
+- Mostrar só o dia de hoje: um atendimento esquecido ontem sumiria da vista.
+- Finalizar automaticamente o que passou do horário: o sistema não sabe se o cliente veio.
+- Abas por situação no dashboard: escondiam os atrasados atrás de um clique e misturavam o histórico com o que ainda precisa de ação.
+
+### Cliente
+
+**Adotado:**
+
+- Busca por parte do nome ou do telefone. O telefone só é pesquisado quando o termo não tem letras.
+- O cliente novo é cadastrado dentro da própria marcação (nome e telefone) e já fica selecionado.
+- O telefone não se repete dentro da mesma empresa.
+- Cliente com agendamentos não pode ser excluído.
+
+**Descartado:**
+
+- Exigir o cadastro antes, em outra tela: o atendente perderia o que já tinha preenchido.
+- Pedir mais dados (e-mail, endereço): não ajudam a marcar o horário.
+
+### Agendamento
+
+**Adotado:**
+
+- Uma tela só: cliente, profissional, data (já vem com hoje), serviço, horário e confirmação.
+- Os horários livres são calculados pela API, de 5 em 5 minutos, considerando a duração do serviço, o expediente e o que já está marcado.
+- A API recusa horário passado, ocupado ou fora do expediente, profissional ou serviço inativo e cliente com dois atendimentos ao mesmo tempo. Se o horário foi ocupado nesse meio tempo, a tela avisa e atualiza a lista.
+- Um agendamento termina de três formas: concluído, falta ou cancelado. Quem decide é o atendente, pelo dashboard.
+- Um serviço por agendamento; combinações são cadastradas como serviço ("Corte + barba").
+
+**Descartado:**
+
+- Digitar o horário livremente: o atendente só descobriria o conflito depois de oferecer o horário.
+- Validar conflito apenas na tela: duas confirmações simultâneas gravariam o mesmo horário.
+- Vários serviços por agendamento e remarcação: aumentariam a tela e as regras; cancelar e marcar de novo resolve.
+
+### Erros e casos estranhos
+
+**Adotado:**
+
+- API ou banco fora do ar: um aviso fixo aparece e o sistema tenta reconectar a cada 5 segundos.
+- Demora acima de 10 segundos: a mensagem informa e, em uma gravação, pede para conferir se a alteração foi salva antes de repetir.
+- Operação recusada: a mensagem aparece em português na própria tela, sem apagar o que foi digitado.
+- Empresa inativa ou inexistente: volta para a escolha de empresa, com o motivo.
+- Não podem ser desfeitos: concluir, registrar falta, cancelar e excluir cliente. Todos pedem confirmação, e o cancelamento pede o motivo.
+
+**Descartado:**
+
+- Repetir sozinho uma gravação que falhou: poderia duplicar o agendamento.
+- Permitir reabrir um agendamento finalizado: o histórico deixaria de ser confiável.
+
+### A API
+
+**Adotado:**
+
+- Rotas criadas para o que as telas precisam: listagem por situação e dia, horários livres, finalização e filtro de ativos.
+- As regras de negócio são conferidas na API; a tela apenas evita oferecer o que seria recusado.
+- Toda consulta e alteração de dados de uma barbearia é filtrada pela empresa do header.
+- Falhas do banco são convertidas em respostas legíveis, em português.
+
+**Descartado:**
+
+- Calcular os horários livres da marcação no front-end: a regra ficaria duplicada e poderia divergir da confirmação.
+- Modo demonstração com uma API simulada no navegador: cada regra teria de ser escrita duas vezes.
 
 ## Decisões do projeto
 
@@ -135,6 +252,13 @@ Cada decisão registra a solução adotada e as alternativas descartadas, com o 
 
 ### Limitações conhecidas
 
+- Um serviço por agendamento.
+- Não há remarcação: é preciso cancelar e marcar de novo.
+- Para ver os horários livres de um dia é preciso escolher o profissional.
+- Não é possível registrar um atendimento que já começou.
+- O expediente é fixo e igual para todas as empresas, sem feriados.
+- Há 1 minuto de intervalo entre atendimentos do mesmo profissional. Como os horários vão de 5 em 5 minutos, um corte das 8h às 8h30 libera o próximo às 8h35.
+- Não há tela para editar ou inativar uma empresa; só pela API.
 - Só o preço é copiado para o agendamento. Renomear um serviço ou profissional muda o nome exibido no histórico. Guardar o nome no agendamento exigiria alterar o banco.
 - O preço é armazenado como `Float`. `Decimal` seria mais adequado para valores monetários, mas exigiria migração e conversão na API.
 

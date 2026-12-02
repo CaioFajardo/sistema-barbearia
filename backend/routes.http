@@ -1,20 +1,27 @@
-POST http://localhost:3000/empresas
+# Rode "pnpm db:seed" antes. Os ids abaixo supõem um banco recém-criado: ajuste se preciso.
+@api = http://localhost:3000
+@empresa = 1
+
+### Empresas
+GET {{api}}/empresas
+
+###
+POST {{api}}/empresas
 Content-Type: application/json
-Test: Daniel
 
 {
     "nome": "Barbearia do Renan",
     "cnpj": "7Y.G43.BY2/0001-05"
 }
 
-### 
-
-GET http://localhost:3000/empresas
+### Clientes
+GET {{api}}/clientes?busca=carlos
+x-empresa-id: {{empresa}}
 
 ###
-
-POST http://localhost:3000/clientes
+POST {{api}}/clientes
 Content-Type: application/json
+x-empresa-id: {{empresa}}
 
 {
     "nome": "Daniel",
@@ -22,108 +29,98 @@ Content-Type: application/json
 }
 
 ###
-GET http://localhost:3000/clientes
+PATCH {{api}}/clientes/1
 Content-Type: application/json
-x-empresa-id: 1
-
-###
-GET http://localhost:3000/clientes/2
-Content-Type: application/json
-x-empresa-id: 2
-
-###
-PATCH http://localhost:3000/clientes/1
-Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
     "nome": "Hugo Lagrimante"
 }
 
 ###
-DELETE http://localhost:3000/clientes/1
-Content-Type: application/json
-x-empresa-id: 1
+DELETE {{api}}/clientes/1
+x-empresa-id: {{empresa}}
+
+### Profissionais
+GET {{api}}/profissionais?ativos=true
+x-empresa-id: {{empresa}}
 
 ###
-POST http://localhost:3000/profissionais
+POST {{api}}/profissionais
 Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
     "nome": "Daniel"
 }
 
 ###
-GET http://localhost:3000/profissionais?ativos=true 
+PATCH {{api}}/profissionais/1
 Content-Type: application/json
-x-empresa-id: 1
-
-###
-PATCH http://localhost:3000/profissionais/6 
-Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
     "ativo": false
 }
 
-###
-GET http://localhost:3000/profissionais/7
-Content-Type: application/json
-x-empresa-id: 1
-
-
----
+### Serviços
+GET {{api}}/servicos
+x-empresa-id: {{empresa}}
 
 ###
-POST http://localhost:3000/servicos
+POST {{api}}/servicos
 Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
-    "nome": "Barba",
+    "nome": "Hidratação",
     "preco": 40.00,
     "duracaoMin": 20
 }
 
-
-### 
-PATCH http://localhost:3000/servicos/3
+###
+PATCH {{api}}/servicos/1
 Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
     "preco": 45.00
 }
 
+### Agendamentos pendentes (padrão)
+GET {{api}}/agendamentos
+x-empresa-id: {{empresa}}
+
 ###
-PATCH http://localhost:3000/servicos/3
+GET {{api}}/agendamentos?filtro=atrasados
+x-empresa-id: {{empresa}}
+
+### Todos os de um dia
+GET {{api}}/agendamentos?filtro=todos&data=2027-01-05
+x-empresa-id: {{empresa}}
+
+### Horários livres (use uma data futura)
+GET {{api}}/agendamentos/disponibilidade?profissionalId=1&data=2027-01-05&servicoIds=1
+x-empresa-id: {{empresa}}
+
+###
+POST {{api}}/agendamentos
 Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
-    "ativo": false
+    "clienteId": 1,
+    "profissionalId": 1,
+    "inicio": "2027-01-05T10:00:00-03:00",
+    "servicoIds": [1]
 }
 
-###
-GET http://localhost:3000/servicos
+### Finalizar (CONCLUIDO e FALTOU só depois do início)
+PATCH {{api}}/agendamentos/1/status
 Content-Type: application/json
-x-empresa-id: 1
-
-###
-GET http://localhost:3000/servicos?ativos=true
-Content-Type: application/json
-x-empresa-id: 1
-
-### 
-POST http://localhost:3000/agendamentos
-Content-Type: application/json
-x-empresa-id: 1
+x-empresa-id: {{empresa}}
 
 {
-    "clienteId": 2,
-    "profissionalId": 1,
-    "inicio": "2026-11-13T21:00:00-03:00",
-    "servicoIds": [2,3]
+    "status": "CANCELADO",
+    "motivoCancelamento": "Cliente pediu para cancelar"
 }
