@@ -24,7 +24,7 @@ function janelasLivres(profissional: Profissional, reservas: Agendamento[], agor
   const ocupados = reservas.filter((item) => item.status === 'AGENDADO' && item.profissional?.id === profissional.id)
   for (let inicio = Math.max(abertura, Math.floor(agora / passo) * passo + passo); inicio + passo <= limite; inicio += passo) {
     const fim = inicio + passo
-    if (ocupados.some((item) => inicio - minuto < Date.parse(item.fim) && fim + minuto > Date.parse(item.inicio))) continue
+    if (ocupados.some((item) => inicio < Date.parse(item.fim) && fim > Date.parse(item.inicio))) continue
     const anterior = janelas.at(-1)
     if (anterior?.fim === inicio) anterior.fim = fim
     else janelas.push({ inicio, fim })

@@ -18,7 +18,6 @@ const DETALHES = {
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
 const FUSO_BRASILIA = -3 * HORA;
-const INTERVALO_ENTRE_ATENDIMENTOS = MINUTO;
 const PASSO_DOS_HORARIOS = 5 * MINUTO;
 
 export interface Periodo {
@@ -38,24 +37,12 @@ function expedienteDe(data: string): Periodo | null {
   };
 }
 
-/**
- * A consulta e a confirmação reservam um minuto entre atendimentos do mesmo
- * profissional. Um corte das 13h às 13h40 permite o próximo início às 13h41.
- * O intervalo vale antes e depois para manter a mesma regra em qualquer ordem de reserva.
- */
-function periodoComIntervalo({ inicio, fim }: Periodo): Periodo {
-  return {
-    inicio: new Date(inicio.getTime() - INTERVALO_ENTRE_ATENDIMENTOS),
-    fim: new Date(fim.getTime() + INTERVALO_ENTRE_ATENDIMENTOS),
-  };
-}
-
 function haSobreposicao(a: Periodo, b: Periodo) {
   return a.inicio < b.fim && a.fim > b.inicio;
 }
 
-function agendamentosNoPeriodo(empresaId: number, profissionalId: number, periodo: Periodo) {
-  const { inicio, fim } = periodoComIntervalo(periodo);
+// Atendimentos encostados não conflitam: um começa no minuto em que o outro termina.
+function agendamentosNoPeriodo(empresaId: number, profissionalId: number, { inicio, fim }: Periodo) {
   return {
     empresaId,
     profissionalId,
@@ -93,8 +80,7 @@ export class AgendamentosService {
     for (let instante = abertura; instante + duracao <= fechamento; instante += PASSO_DOS_HORARIOS) {
       if (instante <= agora) continue;
       const periodo = { inicio: new Date(instante), fim: new Date(instante + duracao) };
-      const periodoComFolga = periodoComIntervalo(periodo);
-      if (!ocupados.some((ocupado) => haSobreposicao(periodoComFolga, ocupado))) {
+      if (!ocupados.some((ocupado) => haSobreposicao(periodo, ocupado))) {
         horarios.push(periodo);
       }
     }

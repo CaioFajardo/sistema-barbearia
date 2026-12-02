@@ -141,7 +141,7 @@ Cada resposta registra a solução adotada e o que foi descartado, com o motivo.
 **Adotado:**
 
 - Uma tela só: cliente, profissional, data (já vem com hoje), serviço, horário e confirmação.
-- Os horários livres são calculados pela API, de 5 em 5 minutos, considerando a duração do serviço, o expediente e o que já está marcado.
+- Os horários livres são calculados pela API, de 5 em 5 minutos, considerando a duração do serviço, o expediente e o que já está marcado. Não há intervalo entre atendimentos: um corte das 8h às 8h30 libera o próximo às 8h30.
 - A API recusa horário passado, ocupado ou fora do expediente, profissional ou serviço inativo e cliente com dois atendimentos ao mesmo tempo. Se o horário foi ocupado nesse meio tempo, a tela avisa e atualiza a lista.
 - Um agendamento termina de três formas: concluído, falta ou cancelado. Quem decide é o atendente, pelo dashboard.
 - Um serviço por agendamento; combinações são cadastradas como serviço ("Corte + barba").
@@ -257,7 +257,6 @@ Cada decisão registra a solução adotada e as alternativas descartadas, com o 
 - Para ver os horários livres de um dia é preciso escolher o profissional.
 - Não é possível registrar um atendimento que já começou.
 - O expediente é fixo e igual para todas as empresas, sem feriados.
-- Há 1 minuto de intervalo entre atendimentos do mesmo profissional. Como os horários vão de 5 em 5 minutos, um corte das 8h às 8h30 libera o próximo às 8h35.
 - Não há tela para editar ou inativar uma empresa; só pela API.
 - Só o preço é copiado para o agendamento. Renomear um serviço ou profissional muda o nome exibido no histórico. Guardar o nome no agendamento exigiria alterar o banco.
 - O preço é armazenado como `Float`. `Decimal` seria mais adequado para valores monetários, mas exigiria migração e conversão na API.
