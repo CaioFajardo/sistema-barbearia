@@ -100,6 +100,7 @@ Cada resposta registra a solução adotada e o que foi descartado, com o motivo.
 
 - Menu com os submenus sempre abertos e marcação em uma única tela.
 - O nome da empresa ativa fica em destaque no topo do menu, em todas as telas. "Alterar empresa" fica no fim do menu.
+- Com a marcação preenchida e não confirmada, "Alterar empresa" pede confirmação antes de descartar o que foi digitado.
 - Se errar de empresa, nada se mistura: cada uma só enxerga os próprios dados. Um agendamento marcado na empresa errada é cancelado com o motivo e refeito na certa.
 
 **Descartado:**

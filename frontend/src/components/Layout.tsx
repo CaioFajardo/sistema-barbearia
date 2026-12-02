@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useEmpresa } from '../contexts/EmpresaContext'
+import { haFormularioPendente } from '../utils/formularioPendente'
 import ErroInesperado from './ErroInesperado'
 
 // Os submenus ficam sempre abertos: um clique a menos com o cliente na linha.
@@ -32,6 +33,9 @@ export default function Layout() {
   const tela = pathname.replace(/^\/(clientes|profissionais|servicos)\/novo$/, '/$1')
 
   function alterarEmpresa() {
+    if (haFormularioPendente() && !confirm('Alterar de empresa?\n\nO que foi preenchido nesta tela será perdido.')) {
+      return
+    }
     limparEmpresa()
     navigate('/')
   }

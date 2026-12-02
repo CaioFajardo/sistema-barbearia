@@ -6,6 +6,7 @@ import { useEmpresa } from '../contexts/EmpresaContext'
 import { api, ApiError, mensagemDeErro } from '../services/api'
 import type { Agendamento, Cliente, Profissional, Servico } from '../types'
 import { formatarMoeda } from '../utils/formatos'
+import { useFormularioPendente } from '../utils/formularioPendente'
 
 interface Disponibilidade {
   precoTotal: number
@@ -65,6 +66,8 @@ function FormularioAgendamento() {
   const [confirmando, setConfirmando] = useState(false)
   const [erroConfirmacao, setErroConfirmacao] = useState('')
   const [confirmado, setConfirmado] = useState<Agendamento>()
+  const [alterado, setAlterado] = useState(false)
+  useFormularioPendente(alterado)
 
   const data = dataDaConsulta(dataDigitada)
   const erroData = data && data < hoje
@@ -123,6 +126,7 @@ function FormularioAgendamento() {
       clientes: [...atuais.clientes, cliente].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
     })
     setClienteId(String(cliente.id))
+    setAlterado(true)
   }
 
   async function confirmar(evento: FormEvent<HTMLFormElement>) {
@@ -140,6 +144,7 @@ function FormularioAgendamento() {
         inicio,
       })
       setConfirmado(reserva)
+      setAlterado(false)
       setClienteId('')
       atualizarAgenda()
     } catch (erro) {
@@ -172,10 +177,11 @@ function FormularioAgendamento() {
       {!cadastros && !erroCadastros && <p role="status">Carregando cadastros…</p>}
 
       {cadastros && (
-        <form onSubmit={confirmar} className="cartao space-y-5">
+        <form onSubmit={confirmar} onChange={() => setAlterado(true)} className="cartao space-y-5">
           <fieldset disabled={confirmando} className="space-y-5">
             <SeletorCliente clientes={cadastros.clientes} clienteId={clienteId}
               onSelecionar={(id) => {
+                if (id) setAlterado(true)
                 setClienteId(id)
                 setErroConfirmacao('')
               }}
