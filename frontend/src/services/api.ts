@@ -3,7 +3,8 @@
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
 /** Chave do localStorage com o id da empresa ativa (gravada pelo EmpresaContext). */
-export const CHAVE_EMPRESA_ID = 'empresaId'
+const modoDemo = import.meta.env.DEV && import.meta.env.MODE === 'demo'
+export const CHAVE_EMPRESA_ID = modoDemo ? 'empresaIdDemo' : 'empresaId'
 
 // Avisos globais: o restante do app se inscreve sem que cada tela precise tratar.
 type Ouvinte<T> = (valor: T) => void
@@ -86,7 +87,9 @@ async function requisitar<T>(metodo: string, caminho: string, dados?: unknown): 
   let resposta: Response
   let texto: string
   try {
-    resposta = await fetch(`${API_URL}${caminho}`, {
+    resposta = modoDemo
+      ? (await import('./apiDemo')).responderDemo(metodo, caminho, empresaId, dados)
+      : await fetch(`${API_URL}${caminho}`, {
       method: metodo,
       headers,
       body: dados === undefined ? undefined : JSON.stringify(dados),

@@ -1,6 +1,7 @@
 import { CalendarDays } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import ModalNovoCliente, { formatarTelefone } from '../components/ModalNovoCliente'
+import ModalNovoCliente from '../components/ModalNovoCliente'
+import SeletorCliente from '../components/SeletorCliente'
 import { useEmpresa } from '../contexts/EmpresaContext'
 import { api, ApiError, mensagemDeErro } from '../services/api'
 import type { Agendamento, Cliente, Profissional, Servico } from '../types'
@@ -53,7 +54,6 @@ function FormularioAgendamento() {
   const [erroCadastros, setErroCadastros] = useState('')
   const [tentativaCadastros, setTentativaCadastros] = useState(0)
   const [clienteId, setClienteId] = useState('')
-  const [buscaCliente, setBuscaCliente] = useState('')
   const [novoCliente, setNovoCliente] = useState(false)
   const [profissionalId, setProfissionalId] = useState('')
   const [servicoId, setServicoId] = useState<number>()
@@ -122,7 +122,6 @@ function FormularioAgendamento() {
       ...atuais,
       clientes: [...atuais.clientes, cliente].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
     })
-    setBuscaCliente('')
     setClienteId(String(cliente.id))
   }
 
@@ -142,7 +141,6 @@ function FormularioAgendamento() {
       })
       setConfirmado(reserva)
       setClienteId('')
-      setBuscaCliente('')
       atualizarAgenda()
     } catch (erro) {
       setErroConfirmacao(mensagemDeErro(erro))
@@ -151,14 +149,6 @@ function FormularioAgendamento() {
       setConfirmando(false)
     }
   }
-
-  const busca = buscaCliente.trim().toLocaleLowerCase('pt-BR')
-  const digitos = busca.replace(/\D/g, '')
-  const clientesVisiveis = cadastros?.clientes.filter((cliente) =>
-    String(cliente.id) === clienteId ||
-    cliente.nome.toLocaleLowerCase('pt-BR').includes(busca) ||
-    (digitos && cliente.telefone.includes(digitos)),
-  )
 
   return (
     <section className="max-w-3xl space-y-4">
@@ -184,23 +174,12 @@ function FormularioAgendamento() {
       {cadastros && (
         <form onSubmit={confirmar} className="cartao space-y-5">
           <fieldset disabled={confirmando} className="space-y-5">
-            <div>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="busca-cliente" className="rotulo">Buscar cliente</label>
-                <button type="button" className="btn-secundario" onClick={() => setNovoCliente(true)}>
-                  Novo cliente
-                </button>
-              </div>
-              <input id="busca-cliente" className="campo mb-2" type="search" value={buscaCliente}
-                onChange={(e) => setBuscaCliente(e.target.value)} placeholder="Nome ou telefone" />
-              <label htmlFor="cliente" className="rotulo">Cliente</label>
-              <select required id="cliente" className="campo" value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
-                <option value="">{clientesVisiveis?.length ? 'Selecione um cliente' : 'Nenhum cliente encontrado'}</option>
-                {clientesVisiveis?.map((cliente) => (
-                  <option key={cliente.id} value={cliente.id}>{cliente.nome} · {formatarTelefone(cliente.telefone)}</option>
-                ))}
-              </select>
-            </div>
+            <SeletorCliente clientes={cadastros.clientes} clienteId={clienteId}
+              onSelecionar={(id) => {
+                setClienteId(id)
+                setErroConfirmacao('')
+              }}
+              onNovoCliente={() => setNovoCliente(true)} />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>

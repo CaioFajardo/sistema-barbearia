@@ -101,10 +101,11 @@ describe('Dashboard operacional', () => {
         status: 'AGENDADO',
       });
       banco.agendamento.updateMany.mockResolvedValue({ count: 1 });
-      await service.atualizarStatus(7, 3, { status });
+      const motivoCancelamento = status === 'CANCELADO' ? 'Cliente solicitou' : undefined;
+      await service.atualizarStatus(7, 3, { status, motivoCancelamento });
       expect(banco.agendamento.updateMany).toHaveBeenCalledWith({
         where: { id: 3, empresaId: 7, status: 'AGENDADO' },
-        data: { status },
+        data: { status, motivoCancelamento: motivoCancelamento ?? null },
       });
     },
   );
@@ -141,7 +142,7 @@ describe('Dashboard operacional', () => {
       .mockResolvedValueOnce({ count: 0 });
     const resultados = await Promise.allSettled([
       service.atualizarStatus(7, 3, { status: 'CONCLUIDO' }),
-      service.atualizarStatus(7, 3, { status: 'CANCELADO' }),
+      service.atualizarStatus(7, 3, { status: 'CANCELADO', motivoCancelamento: 'Cliente solicitou' }),
     ]);
     expect(resultados.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(resultados.find((r) => r.status === 'rejected')).toMatchObject({
