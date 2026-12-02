@@ -76,11 +76,13 @@ function extrairMensagem(corpo: unknown, status: number): string {
   return lista.map((m) => traduzir(m.trim())).join(' • ')
 }
 
-async function requisitar<T>(metodo: string, caminho: string, dados?: unknown): Promise<T> {
+type OpcoesRequisicao = { empresaId: number }
+
+async function requisitar<T>(metodo: string, caminho: string, dados?: unknown, opcoes?: OpcoesRequisicao): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (dados !== undefined) headers['Content-Type'] = 'application/json'
 
-  const empresaId = localStorage.getItem(CHAVE_EMPRESA_ID)
+  const empresaId = opcoes ? String(opcoes.empresaId) : localStorage.getItem(CHAVE_EMPRESA_ID)
   if (empresaId) headers['x-empresa-id'] = empresaId
 
   let resposta: Response
@@ -130,7 +132,7 @@ async function requisitar<T>(metodo: string, caminho: string, dados?: unknown): 
 
 export const api = {
   get: <T>(caminho: string) => requisitar<T>('GET', caminho),
-  post: <T>(caminho: string, dados: unknown) => requisitar<T>('POST', caminho, dados),
+  post: <T>(caminho: string, dados: unknown, opcoes?: OpcoesRequisicao) => requisitar<T>('POST', caminho, dados, opcoes),
   patch: <T>(caminho: string, dados: unknown) => requisitar<T>('PATCH', caminho, dados),
   put: <T>(caminho: string, dados: unknown) => requisitar<T>('PUT', caminho, dados),
   delete: <T>(caminho: string) => requisitar<T>('DELETE', caminho),

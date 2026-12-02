@@ -89,20 +89,20 @@ export default function SeletorCliente({ clientes, clienteId, onSelecionar, onNo
       </div>
 
       {expandido && (
-        <div className="absolute inset-x-0 z-10 mt-1 border border-slate-200 bg-white shadow-lg">
+        <div className="absolute inset-x-0 z-10 mt-1 border border-linha bg-superficie shadow-lg">
           <ul id={id + '-opcoes'} role="listbox" aria-label="Clientes encontrados" className="max-h-60 overflow-y-auto">
             {resultados.map((cliente, posicao) => (
               <li key={cliente.id} id={id + '-opcao-' + cliente.id} role="option"
                 aria-selected={indice === posicao}
-                className={'cursor-pointer px-3 py-2 text-sm hover:bg-slate-100 ' + (indice === posicao ? 'bg-slate-100' : '')}
+                className={'cursor-pointer px-3 py-2 text-sm hover:bg-neutro ' + (indice === posicao ? 'bg-neutro' : '')}
                 onMouseDown={(evento) => evento.preventDefault()}
                 onClick={() => selecionar(cliente)}>
-                {cliente.nome} <span className="text-slate-500">· {formatarTelefone(cliente.telefone)}</span>
+                {cliente.nome} <span className="text-texto-suave">· {formatarTelefone(cliente.telefone)}</span>
               </li>
             ))}
           </ul>
-          {!resultados.length && <p role="status" className="px-3 py-2 text-sm text-slate-600">Nenhum cliente encontrado.</p>}
-          <button type="button" className="w-full border-t border-slate-200 px-3 py-2 text-left text-sm font-medium hover:bg-slate-100"
+          {!resultados.length && <p role="status" className="px-3 py-2 text-sm text-texto-secundario">Nenhum cliente encontrado.</p>}
+          <button type="button" className="w-full border-t border-linha px-3 py-2 text-left text-sm font-medium hover:bg-neutro"
             onClick={() => {
               setBusca('')
               fechar()

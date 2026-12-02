@@ -4,12 +4,12 @@ import { formatarDataHora, formatarHora, formatarMoeda } from '../utils/formatos
 import type { Situacao } from '../utils/situacao'
 
 const CORES: Record<Situacao, string> = {
-  Agendado: 'bg-slate-200 text-slate-700',
-  'Em andamento': 'bg-sky-100 text-sky-800',
-  Atrasado: 'bg-red-100 text-red-800',
-  Concluído: 'bg-emerald-100 text-emerald-800',
-  Cancelado: 'bg-slate-200 text-slate-700',
-  Faltou: 'bg-amber-100 text-amber-800',
+  Agendado: 'bg-neutro text-texto',
+  'Em andamento': 'bg-andamento text-white',
+  Atrasado: 'bg-erro text-white',
+  Concluído: 'bg-sucesso text-white',
+  Cancelado: 'bg-neutro text-texto',
+  Faltou: 'bg-aviso text-white',
 }
 
 export default function CartaoAgendamento({
@@ -27,7 +27,7 @@ export default function CartaoAgendamento({
   return (
     <article
       className={`cartao flex flex-wrap items-center justify-between gap-4 ${
-        situacao === 'Atrasado' ? 'border-l-4 border-l-red-500' : ''
+        situacao === 'Atrasado' ? 'border-l-4 border-l-erro' : ''
       }`}
     >
       <div className="space-y-1">
@@ -36,7 +36,7 @@ export default function CartaoAgendamento({
           {formatarDataHora(inicio)}–{formatarHora(fim)} ·{' '}
           {profissional?.nome ?? 'Profissional indisponível'}
         </p>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-texto-secundario">
           {servicos.map((s) => s.servico?.nome ?? 'Serviço indisponível').join(', ') || 'Sem serviços'}{' '}
           · {formatarMoeda(servicos.reduce((total, s) => total + s.precoCobrado, 0))}
         </p>
@@ -44,7 +44,7 @@ export default function CartaoAgendamento({
           {situacao}
         </span>
         {motivoCancelamento && (
-          <p className="text-sm break-words text-slate-600">
+          <p className="text-sm break-words text-texto-secundario">
             Motivo do cancelamento: {motivoCancelamento}
           </p>
         )}

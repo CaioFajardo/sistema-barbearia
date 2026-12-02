@@ -138,7 +138,7 @@ export default function ModalRemarcar({
         evento.preventDefault()
         if (!enviando.current) aoFechar()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50"
+      className="m-auto w-[calc(100%-2rem)] max-w-md bg-superficie p-6 text-tinta shadow-xl backdrop:bg-sombra/50"
     >
       <form onSubmit={confirmar} className="space-y-4">
         <div>
@@ -147,7 +147,7 @@ export default function ModalRemarcar({
             {agendamento.cliente?.nome ?? 'Cliente indisponível'} · marcado para{' '}
             {formatarDataHora(agendamento.inicio)}
           </p>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-texto-secundario">
             Serviços e preço ({formatarMoeda(preco)}) continuam os mesmos.
           </p>
         </div>
@@ -169,7 +169,7 @@ export default function ModalRemarcar({
             <input id="remarcar-data" className="campo" type="text" inputMode="numeric" required
               placeholder="DD/MM/AAAA" aria-invalid={Boolean(erroData)} value={digitada}
               onChange={(e) => trocar(() => setDigitada(mascararData(e.target.value)))} />
-            {erroData && <p className="mt-1 text-sm text-red-700">{erroData}</p>}
+            {erroData && <p className="mt-1 text-sm text-erro">{erroData}</p>}
           </div>
 
           <div>

@@ -86,7 +86,7 @@ export default function ModalFinalizar({
         evento.preventDefault()
         if (!enviando.current) aoFechar()
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50"
+      className="m-auto w-[calc(100%-2rem)] max-w-md bg-superficie p-6 text-tinta shadow-xl backdrop:bg-sombra/50"
     >
       <h2 id="titulo-finalizar" className="text-xl font-semibold">
         {textos.titulo}
@@ -95,7 +95,7 @@ export default function ModalFinalizar({
         {agendamento.cliente?.nome ?? 'Cliente indisponível'} ·{' '}
         {formatarDataHora(agendamento.inicio)}
       </p>
-      <p id="descricao-finalizar" className="mt-2 text-sm text-slate-600">
+      <p id="descricao-finalizar" className="mt-2 text-sm text-texto-secundario">
         {textos.descricao} <strong>Depois de confirmar, não há como voltar atrás.</strong>
       </p>
       {cancelando && (

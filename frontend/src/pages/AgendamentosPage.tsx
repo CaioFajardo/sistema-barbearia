@@ -1,10 +1,11 @@
 import { CalendarDays } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import ModalConfirmarAgendamento, { type ResumoAgendamento } from '../components/ModalConfirmarAgendamento'
 import ModalNovoCliente from '../components/ModalNovoCliente'
 import SeletorCliente from '../components/SeletorCliente'
 import { useEmpresa } from '../contexts/EmpresaContext'
 import { api, ApiError, mensagemDeErro } from '../services/api'
-import type { Agendamento, Cliente, Profissional, Servico } from '../types'
+import type { Agendamento, Cliente, Empresa, Profissional, Servico } from '../types'
 import { dataBR, dataISO, formatarMoeda, mascararData } from '../utils/formatos'
 import { useFormularioPendente } from '../utils/formularioPendente'
 
@@ -37,10 +38,10 @@ const dataHoraLocal = new Intl.DateTimeFormat('pt-BR', {
 
 export default function AgendamentosPage() {
   const { empresa } = useEmpresa()
-  return empresa && <FormularioAgendamento key={empresa.id} />
+  return empresa && <FormularioAgendamento key={empresa.id} empresa={empresa} />
 }
 
-function FormularioAgendamento() {
+function FormularioAgendamento({ empresa }: { empresa: Empresa }) {
   const [cadastros, setCadastros] = useState<Cadastros>()
   const [erroCadastros, setErroCadastros] = useState('')
   const [tentativaCadastros, setTentativaCadastros] = useState(0)
@@ -53,6 +54,8 @@ function FormularioAgendamento() {
   const [inicio, setInicio] = useState('')
   const [versaoConsulta, setVersaoConsulta] = useState(0)
   const [resultado, setResultado] = useState<{ chave: string; consulta: Consulta }>()
+  const [resumo, setResumo] = useState<ResumoAgendamento>()
+  const enviando = useRef(false)
   const [confirmando, setConfirmando] = useState(false)
   const [erroConfirmacao, setErroConfirmacao] = useState('')
   const [confirmado, setConfirmado] = useState<Agendamento>()
@@ -123,20 +126,65 @@ function FormularioAgendamento() {
     setAlterado(true)
   }
 
-  async function confirmar(evento: FormEvent<HTMLFormElement>) {
+  function revisar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    if (confirmando || !clienteId || !servicoIds.length || !horarioValido) return
+    if (resumo || !cadastros || !consulta?.dados || !horarioEscolhido || !clienteId || !servicoIds.length) return
 
+    const cliente = cadastros.clientes.find((item) => item.id === Number(clienteId))
+    const idProfissional = horarioEscolhido.profissionalId ?? Number(profissionalId)
+    const profissional = cadastros.profissionais.find((item) => item.id === idProfissional)
+    const servicos = servicoIds
+      .map((id) => cadastros.servicos.find((item) => item.id === id))
+      .filter((item) => item !== undefined)
+    if (!cliente || !profissional || servicos.length !== servicoIds.length) {
+      setErroConfirmacao('Não foi possível revisar os dados selecionados. Atualize a página e tente novamente.')
+      return
+    }
+
+    setErroConfirmacao('')
+    setResumo({
+      empresa,
+      cliente,
+      profissional,
+      qualquerProfissional: profissionalId === QUALQUER,
+      servicos,
+      inicio: horarioEscolhido.inicio,
+      fim: horarioEscolhido.fim,
+      precoTotal: consulta.dados.precoTotal,
+      duracaoTotal: consulta.dados.duracaoTotal,
+    })
+  }
+
+  function modificar() {
+    setErroConfirmacao('')
+    setResumo(undefined)
+  }
+
+  function cancelarCriacao() {
+    modificar()
+    setClienteId('')
+    setProfissionalId('')
+    setServicoIds([])
+    setDataDigitada(dataBR(hoje))
+    setAlterado(false)
+    atualizarAgenda()
+  }
+
+  async function confirmar() {
+    if (!resumo || enviando.current) return
+
+    enviando.current = true
     setConfirmando(true)
     setErroConfirmacao('')
     setConfirmado(undefined)
     try {
       const reserva = await api.post<Agendamento>('/agendamentos', {
-        clienteId: Number(clienteId),
-        profissionalId: horarioEscolhido?.profissionalId ?? Number(profissionalId),
-        servicoIds,
-        inicio,
-      })
+        clienteId: resumo.cliente.id,
+        profissionalId: resumo.profissional.id,
+        servicoIds: resumo.servicos.map((servico) => servico.id),
+        inicio: resumo.inicio,
+      }, { empresaId: resumo.empresa.id })
+      setResumo(undefined)
       setConfirmado(reserva)
       setAlterado(false)
       setClienteId('')
@@ -144,8 +192,12 @@ function FormularioAgendamento() {
     } catch (erro) {
       setErroConfirmacao(mensagemDeErro(erro))
       // 409: o horário foi ocupado. 400: pode ter vencido enquanto a tela estava aberta.
-      if (erro instanceof ApiError && (erro.status === 409 || erro.status === 400)) atualizarAgenda()
+      if (erro instanceof ApiError && (erro.status === 409 || erro.status === 400)) {
+        setResumo(undefined)
+        atualizarAgenda()
+      }
     } finally {
+      enviando.current = false
       setConfirmando(false)
     }
   }
@@ -155,7 +207,7 @@ function FormularioAgendamento() {
       <h1 className="text-2xl font-bold">Novo agendamento</h1>
 
       {confirmado && (
-        <p role="status" className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <p role="status" className="border border-sucesso bg-superficie px-4 py-3 text-sm text-sucesso">
           Agendamento confirmado para {confirmado.cliente.nome} com {confirmado.profissional.nome} em {dataHoraLocal.format(new Date(confirmado.inicio))}.
         </p>
       )}
@@ -172,7 +224,7 @@ function FormularioAgendamento() {
       {!cadastros && !erroCadastros && <p role="status">Carregando cadastros…</p>}
 
       {cadastros && (
-        <form onSubmit={confirmar} onChange={() => setAlterado(true)} className="cartao space-y-5">
+        <form onSubmit={revisar} onChange={() => setAlterado(true)} className="cartao space-y-5">
           <fieldset disabled={confirmando} className="space-y-5">
             <SeletorCliente clientes={cadastros.clientes} clienteId={clienteId}
               onSelecionar={(id) => {
@@ -204,7 +256,7 @@ function FormularioAgendamento() {
                     inputMode="numeric" placeholder="DD/MM/AAAA" aria-invalid={Boolean(erroData)}
                     aria-describedby={erroData ? 'erro-data-agendamento' : undefined}
                     value={dataDigitada} onChange={(e) => alterarData(e.target.value)} />
-                  <div className="absolute inset-y-1 right-1 flex w-10 items-center justify-center text-slate-600 hover:bg-slate-100 focus-within:ring-2 focus-within:ring-slate-700">
+                  <div className="absolute inset-y-1 right-1 flex w-10 items-center justify-center text-texto-secundario hover:bg-neutro focus-within:ring-2 focus-within:ring-acao-escura">
                     <CalendarDays size={17} aria-hidden="true" />
                     <input type="date" aria-label="Escolher data no calendário" min={hoje}
                       className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
@@ -222,16 +274,16 @@ function FormularioAgendamento() {
                       onChange={(e) => alterarData(dataBR(e.target.value))} />
                   </div>
                 </div>
-                {erroData && <p id="erro-data-agendamento" className="mt-1 text-sm text-red-700">{erroData}</p>}
+                {erroData && <p id="erro-data-agendamento" className="mt-1 text-sm text-erro">{erroData}</p>}
               </div>
             </div>
 
             <fieldset>
               <legend className="rotulo">Serviços (um ou mais)</legend>
-              {cadastros.servicos.length === 0 && <p className="text-sm text-slate-600">Nenhum serviço ativo.</p>}
+              {cadastros.servicos.length === 0 && <p className="text-sm text-texto-secundario">Nenhum serviço ativo.</p>}
               <div className="grid gap-2 sm:grid-cols-2">
                 {cadastros.servicos.map((servico) => (
-                  <label key={servico.id} className="flex cursor-pointer items-start gap-2 border border-slate-200 p-3 text-sm">
+                  <label key={servico.id} className="flex cursor-pointer items-start gap-2 border border-linha p-3 text-sm">
                     <input className="mt-0.5" type="checkbox" checked={servicoIds.includes(servico.id)}
                       onChange={(e) => {
                         const marcado = e.target.checked
@@ -239,7 +291,7 @@ function FormularioAgendamento() {
                         setServicoIds((ids) => marcado ? [...ids, servico.id] : ids.filter((id) => id !== servico.id))
                         setVersaoConsulta((versao) => versao + 1)
                       }} />
-                    <span>{servico.nome}<span className="block text-slate-500">{formatarMoeda(servico.preco)} · {servico.duracaoMin} min</span></span>
+                    <span>{servico.nome}<span className="block text-texto-suave">{formatarMoeda(servico.preco)} · {servico.duracaoMin} min</span></span>
                   </label>
                 ))}
               </div>
@@ -260,8 +312,8 @@ function FormularioAgendamento() {
                   </option>
                 ))}
               </select>
-              <p className="mt-2 text-sm text-slate-600">Segunda a sexta, das 8h às 18h. Sábado, das 8h às 12h. Domingo fechado.</p>
-              {!consultaUrl && <p className="mt-2 text-sm text-slate-600">Selecione profissional, data e serviços.</p>}
+              <p className="mt-2 text-sm text-texto-secundario">Segunda a sexta, das 8h às 18h. Sábado, das 8h às 12h. Domingo fechado.</p>
+              {!consultaUrl && <p className="mt-2 text-sm text-texto-secundario">Selecione profissional, data e serviços.</p>}
               {consultaUrl && !consulta && <p role="status" className="mt-2 text-sm">Consultando horários…</p>}
               {consulta?.dados?.horarios.length === 0 && <p role="status" className="mt-2 text-sm">Não há horários livres para esta data com os serviços escolhidos.</p>}
               {consulta?.erro && (
@@ -273,9 +325,9 @@ function FormularioAgendamento() {
             </div>
           </fieldset>
 
-          {erroConfirmacao && <p role="alert" className="alerta-erro">{erroConfirmacao}</p>}
+          {!resumo && erroConfirmacao && <p role="alert" className="alerta-erro">{erroConfirmacao}</p>}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linha pt-4">
             <div aria-live="polite" className="text-sm">
               {consulta?.dados && (
                 <>
@@ -285,13 +337,23 @@ function FormularioAgendamento() {
               )}
             </div>
             <button type="submit" className="btn-primario" disabled={confirmando || !clienteId || !horarioValido}>
-              {confirmando ? 'Confirmando…' : 'Confirmar agendamento'}
+              Confirmar agendamento
             </button>
           </div>
         </form>
       )}
 
       <ModalNovoCliente aberto={novoCliente} onFechar={() => setNovoCliente(false)} onClienteCriado={clienteCriado} />
+      {resumo && (
+        <ModalConfirmarAgendamento
+          resumo={resumo}
+          salvando={confirmando}
+          erro={erroConfirmacao}
+          aoConfirmar={confirmar}
+          aoModificar={modificar}
+          aoCancelar={cancelarCriacao}
+        />
+      )}
     </section>
   )
 }

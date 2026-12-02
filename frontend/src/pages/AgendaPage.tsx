@@ -68,7 +68,7 @@ function Agenda() {
             </button>
           ))}
         </div>
-        {!data && <p className="mt-1 text-sm text-red-700">Informe uma data válida em DD/MM/AAAA.</p>}
+        {!data && <p className="mt-1 text-sm text-erro">Informe uma data válida em DD/MM/AAAA.</p>}
       </div>
 
       {data && <AgendaDoDia key={`${data}:${versao}`} data={data} aoRepetir={recarregar} />}
@@ -109,7 +109,7 @@ function AgendaDoDia({ data, aoRepetir }: { data: string; aoRepetir: () => void 
   const { itens, consultadoEm } = resultado
   return (
     <div className="space-y-3">
-      <p role="status" className="text-sm text-slate-600">
+      <p role="status" className="text-sm text-texto-secundario">
         {itens.length === 0
           ? `Nenhum agendamento em ${dataBR(data)}.`
           : `${itens.length} agendamento(s) em ${dataBR(data)}`}

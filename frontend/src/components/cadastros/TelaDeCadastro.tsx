@@ -137,9 +137,9 @@ export default function TelaDeCadastro<T extends Registro>({
       )}
 
       {registros === null ? (
-        !erroDaLista && <p className="mt-6 text-sm text-slate-500">Carregando…</p>
+        !erroDaLista && <p className="mt-6 text-sm text-texto-suave">Carregando…</p>
       ) : visiveis.length === 0 ? (
-        <p className="cartao mt-4 text-sm text-slate-600">
+        <p className="cartao mt-4 text-sm text-texto-secundario">
           {registros.length === 0
             ? `Nenhum ${singular} cadastrado.`
             : `Nenhum registro em "${filtroAtual.texto}".`}
@@ -147,7 +147,7 @@ export default function TelaDeCadastro<T extends Registro>({
       ) : (
         <div className="cartao mt-4 overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs text-slate-500 uppercase">
+            <thead className="border-b border-linha text-xs text-texto-suave uppercase">
               <tr>
                 <th className="px-4 py-3">Nome</th>
                 {colunas.map((coluna) => (
@@ -159,9 +159,9 @@ export default function TelaDeCadastro<T extends Registro>({
                 <th className="px-4 py-3 text-right">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-suave">
               {visiveis.map((registro) => (
-                <tr key={registro.id} className={registro.ativo ? '' : 'bg-slate-50 text-slate-500'}>
+                <tr key={registro.id} className={registro.ativo ? '' : 'bg-suave text-texto-suave'}>
                   <td className="px-4 py-3 font-medium break-all">{registro.nome}</td>
                   {colunas.map((coluna) => (
                     <td key={coluna.titulo} className="px-4 py-3 whitespace-nowrap">
@@ -172,8 +172,8 @@ export default function TelaDeCadastro<T extends Registro>({
                     <span
                       className={`px-2.5 py-1 text-xs font-semibold ${
                         registro.ativo
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-700'
+                          ? 'bg-sucesso text-white'
+                          : 'bg-neutro text-texto'
                       }`}
                     >
                       {registro.ativo ? 'Ativo' : 'Inativo'}

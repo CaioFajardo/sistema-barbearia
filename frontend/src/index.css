@@ -1,6 +1,33 @@
 @import 'tailwindcss';
 
 @theme {
+  --color-papel: #eeeeee;
+  --color-superficie: #ffffff;
+  --color-suave: #f5f5f5;
+  --color-neutro: #e1e1e1;
+  --color-linha: #d0d0d0;
+  --color-campo-borda: #858585;
+  --color-sombra: #111111;
+  --color-tinta: #111111;
+  --color-texto: #292929;
+  --color-texto-secundario: #444444;
+  --color-texto-suave: #565656;
+  --color-icone: #666666;
+  --color-acao: #ff651c;
+  --color-acao-hover: #eb5105;
+  --color-acao-texto: #111111;
+  --color-acao-escura: #a63800;
+  --color-menu: #151515;
+  --color-menu-hover: #2b2b2b;
+  --color-menu-borda: #696969;
+  --color-menu-texto: #d6d6d6;
+  --color-menu-destaque: #ffffff;
+  --color-erro: #b01432;
+  --color-erro-hover: #8f1028;
+  --color-sucesso: #086340;
+  --color-andamento: #1745b3;
+  --color-aviso: #a03900;
+
   /* Segoe UI, a fonte da Microsoft; vem instalada no Windows. */
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
@@ -12,28 +39,43 @@
 
 @layer components {
   .btn-primario {
-    @apply btn bg-slate-900 text-white hover:bg-slate-700;
+    @apply btn bg-acao text-acao-texto hover:bg-acao-hover;
   }
   .btn-secundario {
-    @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+    @apply btn border border-campo-borda bg-superficie text-texto hover:bg-suave;
   }
   .btn-perigo {
-    @apply btn bg-red-600 text-white hover:bg-red-500;
+    @apply btn bg-erro text-white hover:bg-erro-hover;
   }
   .campo {
-    @apply w-full border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900;
+    @apply w-full border border-campo-borda bg-superficie px-3 py-2 text-sm outline-none focus:border-acao-escura focus:ring-1 focus:ring-acao-escura;
   }
   .rotulo {
-    @apply mb-1 block text-sm font-medium text-slate-700;
+    @apply mb-1 block text-sm font-medium text-texto;
   }
   .cartao {
-    @apply border border-slate-200 bg-white p-5 shadow-sm;
+    @apply border border-linha bg-superficie p-5 shadow-sm;
   }
   .alerta-erro {
-    @apply border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700;
+    @apply border border-erro bg-superficie px-4 py-3 text-sm text-erro;
   }
 }
 
 body {
-  @apply bg-slate-100 text-slate-900 antialiased;
+  @apply bg-papel text-tinta antialiased;
+}
+
+@layer base {
+  :where(input[type='checkbox'], input[type='radio']) {
+    accent-color: var(--color-acao-escura);
+  }
+
+  :where(a, button, select, input, textarea):focus-visible {
+    outline: 2px solid var(--color-acao-escura);
+    outline-offset: 2px;
+  }
+
+  .bg-menu :focus-visible {
+    outline-color: var(--color-acao);
+  }
 }

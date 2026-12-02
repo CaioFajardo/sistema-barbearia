@@ -52,7 +52,7 @@ export default function ModalDeCadastro<T>({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-sombra/40 p-4"
       onKeyDown={(evento) => {
         if (evento.key === 'Escape' && !salvando) onFechar()
       }}

@@ -73,32 +73,32 @@ export default function ModalNovoCliente({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-sombra/50 p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Novo cliente"
-        className="w-full max-w-md border border-slate-200 bg-white p-6 shadow-xl"
+        className="w-full max-w-md border border-linha bg-superficie p-6 shadow-xl"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">Novo cliente</h2>
+          <h2 className="text-lg font-bold text-tinta">Novo cliente</h2>
           <button
             type="button"
             onClick={onFechar}
             disabled={salvando}
-            className="px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+            className="px-2 py-1 text-sm text-texto-suave hover:bg-neutro hover:text-texto"
           >
             ✕
           </button>
         </div>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-texto-suave">
           Cadastro rápido para atendimento imediato.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label htmlFor="novo-cliente-nome" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="novo-cliente-nome" className="block text-sm font-medium text-texto">
               Nome completo
             </label>
             <input
@@ -109,14 +109,14 @@ export default function ModalNovoCliente({
               onChange={(e) => setNome(e.target.value)}
               placeholder="Ex: Carlos Eduardo"
               disabled={salvando}
-              className="mt-1 w-full border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              className="mt-1 w-full border border-campo-borda px-3 py-2 text-sm text-tinta focus:border-acao-escura focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="novo-cliente-telefone"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-texto"
             >
               Telefone (com DDD)
             </label>
@@ -127,12 +127,12 @@ export default function ModalNovoCliente({
               onChange={(e) => setTelefone(formatarTelefone(e.target.value))}
               placeholder="(32) 99999-8888"
               disabled={salvando}
-              className="mt-1 w-full border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              className="mt-1 w-full border border-campo-borda px-3 py-2 text-sm text-tinta focus:border-acao-escura focus:outline-none"
             />
           </div>
 
           {erro && (
-            <div className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className="border border-erro bg-superficie px-3 py-2 text-sm text-erro">
               {erro}
             </div>
           )}
@@ -142,14 +142,14 @@ export default function ModalNovoCliente({
               type="button"
               onClick={onFechar}
               disabled={salvando}
-              className="border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="border border-campo-borda bg-superficie px-4 py-2 text-sm font-medium text-texto hover:bg-suave disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={salvando}
-              className="bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              className="bg-acao px-4 py-2 text-sm font-medium text-acao-texto hover:bg-acao-hover disabled:opacity-50"
             >
               {salvando ? 'Salvando...' : 'Salvar cliente'}
             </button>

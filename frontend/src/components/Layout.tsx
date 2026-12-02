@@ -22,8 +22,10 @@ const SECOES = [
 ]
 
 const classeDoLink = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 px-3 py-2 text-sm font-medium transition ${
-    isActive ? 'bg-slate-700 text-white' : 'hover:bg-slate-800 hover:text-white'
+  `flex items-center gap-3 border-l-2 px-3 py-2 text-sm font-medium transition-colors ${
+    isActive
+      ? 'border-acao bg-menu-hover text-menu-destaque'
+      : 'border-transparent hover:bg-menu-hover hover:text-menu-destaque'
   }`
 
 export default function Layout() {
@@ -43,12 +45,12 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 flex w-64 flex-col bg-slate-900 text-slate-300">
-        <div className="m-4 bg-amber-400 p-4 text-slate-900">
-          <p className="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase">
+      <aside className="fixed inset-y-0 left-0 flex w-64 flex-col bg-menu text-menu-texto">
+        <div className="m-4 border-y border-menu-borda px-2 py-4">
+          <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-acao uppercase">
             <Store size={14} /> Empresa ativa
           </p>
-          <p className="mt-1 text-lg leading-tight font-bold break-words">{empresa?.nome}</p>
+          <p className="mt-1 text-lg leading-tight font-bold break-words text-menu-destaque">{empresa?.nome}</p>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-3">
@@ -59,11 +61,11 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="border-t border-slate-700 p-3">
+        <div className="border-t border-menu-borda p-3">
           <button
             type="button"
             onClick={alterarEmpresa}
-            className="btn w-full border border-slate-600 hover:bg-slate-800 hover:text-white"
+            className="btn w-full border border-menu-borda hover:bg-menu-hover hover:text-menu-destaque"
           >
             <ArrowLeftRight size={16} /> Alterar empresa
           </button>

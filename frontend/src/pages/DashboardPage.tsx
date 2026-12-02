@@ -64,7 +64,7 @@ function DashboardEmpresa({ empresaId, nome }: { empresaId: number; nome: string
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Dashboard operacional</h1>
-          <p className="mt-1 text-slate-600">{nome}</p>
+          <p className="mt-1 text-texto-secundario">{nome}</p>
         </div>
         <div className="flex gap-2">
           <button type="button" className="btn-secundario" onClick={() => atualizar()}>
@@ -76,7 +76,7 @@ function DashboardEmpresa({ empresaId, nome }: { empresaId: number; nome: string
         </div>
       </div>
 
-      {aviso && <p role="status" className="bg-emerald-50 p-3 text-emerald-800">{aviso}</p>}
+      {aviso && <p role="status" className="border border-sucesso bg-superficie p-3 text-sucesso">{aviso}</p>}
       <Pendentes key={versao} empresaId={empresaId} agora={agora} aoAtualizar={atualizar} />
     </section>
   )
@@ -113,19 +113,19 @@ function Disponibilidade({ reservas, agora }: { reservas: Agendamento[]; agora: 
     <section className="cartao space-y-3">
       <div>
         <h2 className="font-semibold">Profissionais disponíveis nos próximos 90 minutos</h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-texto-secundario">
           {formatadorHora.format(agora)} – {formatadorHora.format(agora + 90 * minuto)} · horário de Brasília
         </p>
       </div>
       {erro && <p role="alert" className="alerta-erro">{erro}</p>}
       {!erro && !profissionais && <p role="status" className="text-sm">Consultando disponibilidade…</p>}
-      {livres?.length === 0 && <p className="text-sm text-slate-600">Nenhum profissional com horário livre nesse período.</p>}
+      {livres?.length === 0 && <p className="text-sm text-texto-secundario">Nenhum profissional com horário livre nesse período.</p>}
       {livres && livres.length > 0 && (
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {livres.map(({ profissional, janelas }) => (
-            <li key={profissional.id} className="border border-slate-200 px-3 py-2">
+            <li key={profissional.id} className="border border-linha px-3 py-2">
               <p className="font-medium">{profissional.nome}</p>
-              <p className="text-sm text-emerald-800">
+              <p className="text-sm text-sucesso">
                 {janelas.map(({ inicio, fim }) => formatadorHora.format(inicio) + '–' + formatadorHora.format(fim)).join(' · ')}
               </p>
             </li>
@@ -210,22 +210,22 @@ function Pendentes({
         const urgente = titulo === 'Atrasados' && lista.length > 0
         return (
           <section key={titulo} className="space-y-3">
-            <h2 className={`flex items-center gap-2 text-lg font-semibold ${urgente ? 'text-red-700' : ''}`}>
+            <h2 className={`flex items-center gap-2 text-lg font-semibold ${urgente ? 'text-erro' : ''}`}>
               {titulo}
               <span
                 className={`px-2.5 py-0.5 text-sm ${
-                  urgente ? 'bg-red-600 text-white' : 'bg-slate-200 text-slate-700'
+                  urgente ? 'bg-erro text-white' : 'bg-neutro text-texto'
                 }`}
               >
                 {lista.length}
               </span>
             </h2>
             {urgente && (
-              <p className="text-sm text-red-700">
+              <p className="text-sm text-erro">
                 O horário já terminou. Registre se o atendimento foi concluído, se houve falta ou cancele.
               </p>
             )}
-            {lista.length === 0 && <p className="text-sm text-slate-600">{vazio}</p>}
+            {lista.length === 0 && <p className="text-sm text-texto-secundario">{vazio}</p>}
             {lista.map(({ item, situacao }) => {
               const botao = (acao: Acao, texto: string, classe: string) => (
                 <button

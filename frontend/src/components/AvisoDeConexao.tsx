@@ -25,12 +25,12 @@ export default function AvisoDeConexao() {
   return (
     <div
       role="status"
-      className="fixed right-4 bottom-4 z-50 flex max-w-md items-start gap-3 bg-red-600 px-4 py-3 text-sm text-white shadow-lg"
+      className="fixed right-4 bottom-4 z-50 flex max-w-md items-start gap-3 bg-erro px-4 py-3 text-sm text-acao-texto shadow-lg"
     >
       <WifiOff size={18} className="mt-0.5 shrink-0" />
       <p>
         {motivo}
-        <span className="mt-1 block text-red-100">Tentando reconectar…</span>
+        <span className="mt-1 block">Tentando reconectar…</span>
       </p>
     </div>
   )

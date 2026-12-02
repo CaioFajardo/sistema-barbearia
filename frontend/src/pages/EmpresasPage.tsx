@@ -80,9 +80,9 @@ export default function EmpresasPage() {
     <main className="mx-auto max-w-5xl px-6 py-12">
       <header className="mb-8">
         <h1 className="flex items-center gap-3 text-3xl font-bold">
-          <Scissors /> Sistema de Barbearia
+          <Scissors className="text-acao-escura" /> Sistema de Barbearia
         </h1>
-        <p className="mt-2 text-slate-600">Escolha a barbearia que você vai atender.</p>
+        <p className="mt-2 text-texto-secundario">Escolha a barbearia que você vai atender.</p>
       </header>
 
       {aviso && (
@@ -96,7 +96,7 @@ export default function EmpresasPage() {
           <h2 className="mb-3 font-semibold">Empresas cadastradas</h2>
 
           {carregando ? (
-            <p className="text-sm text-slate-500">Carregando…</p>
+            <p className="text-sm text-texto-suave">Carregando…</p>
           ) : erroLista ? (
             <div className="alerta-erro" role="alert">
               <p>{erroLista}</p>
@@ -105,7 +105,7 @@ export default function EmpresasPage() {
               </button>
             </div>
           ) : empresas.length === 0 ? (
-            <p className="cartao text-sm text-slate-600">
+            <p className="cartao text-sm text-texto-secundario">
               Nenhuma empresa cadastrada. Use o formulário para criar a primeira.
             </p>
           ) : (
@@ -116,18 +116,18 @@ export default function EmpresasPage() {
                     type="button"
                     disabled={!empresa.ativa}
                     onClick={() => entrar(empresa)}
-                    className="cartao flex w-full cursor-pointer items-center gap-4 text-left transition hover:border-slate-900 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-200"
+                    className="cartao flex w-full cursor-pointer items-center gap-4 text-left transition hover:border-acao-escura disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-linha"
                   >
-                    <Store className="shrink-0 text-amber-600" />
+                    <Store className="shrink-0 text-acao-escura" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold break-words">{empresa.nome}</span>
-                      <span className="block text-sm text-slate-500">
+                      <span className="block text-sm text-texto-suave">
                         CNPJ {empresa.cnpj}
                         {empresa.telefone && ` · ${empresa.telefone}`}
                         {!empresa.ativa && ' · Inativa'}
                       </span>
                     </span>
-                    <ChevronRight className="shrink-0 text-slate-400" />
+                    <ChevronRight className="shrink-0 text-icone" />
                   </button>
                 </li>
               ))}

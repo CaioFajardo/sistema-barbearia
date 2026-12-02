@@ -121,8 +121,8 @@ export default function ClientesPage() {
       {/* Cabeçalho */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Clientes</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-2xl font-bold text-tinta">Clientes</h1>
+          <p className="text-sm text-texto-secundario">
             Busque por parte do nome ou telefone enquanto atende o cliente.
           </p>
         </div>
@@ -133,15 +133,15 @@ export default function ClientesPage() {
             setAvisoAcao(null)
             navigate('/clientes/novo')
           }}
-          className="inline-flex items-center justify-center bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+          className="inline-flex items-center justify-center bg-acao px-4 py-2.5 text-sm font-medium text-acao-texto hover:bg-acao-hover"
         >
           + Novo cliente
         </button>
       </div>
 
       {/* Barra de busca parcial */}
-      <div className="border border-slate-200 bg-white p-4 shadow-sm">
-        <label htmlFor="busca-cliente" className="block text-xs font-semibold uppercase text-slate-500">
+      <div className="border border-linha bg-superficie p-4 shadow-sm">
+        <label htmlFor="busca-cliente" className="block text-xs font-semibold uppercase text-texto-suave">
           Buscar cliente
         </label>
         <div className="mt-1.5 flex gap-2">
@@ -151,13 +151,13 @@ export default function ClientesPage() {
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Digite parte do nome ou dos números do telefone..."
-            className="w-full border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+            className="w-full border border-campo-borda px-3 py-2 text-sm text-tinta focus:border-acao-escura focus:outline-none"
           />
           {busca && (
             <button
               type="button"
               onClick={() => setBusca('')}
-              className="border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="border border-campo-borda px-3 py-2 text-sm font-medium text-texto hover:bg-suave"
             >
               Limpar
             </button>
@@ -170,8 +170,8 @@ export default function ClientesPage() {
         <div
           className={`border px-4 py-3 text-sm ${
             avisoAcao.tipo === 'ok'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-red-200 bg-red-50 text-red-700'
+              ? 'border-sucesso bg-superficie text-sucesso'
+              : 'border-erro bg-superficie text-erro'
           }`}
         >
           {avisoAcao.texto}
@@ -179,14 +179,14 @@ export default function ClientesPage() {
       )}
 
       {/* Listagem */}
-      <div className="overflow-hidden border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden border border-linha bg-superficie shadow-sm">
         {carregando ? (
-          <div className="p-8 text-center text-sm text-slate-500">Carregando clientes...</div>
+          <div className="p-8 text-center text-sm text-texto-suave">Carregando clientes...</div>
         ) : erroLista ? (
-          <div className="p-6 text-center text-sm text-red-600">{erroLista}</div>
+          <div className="p-6 text-center text-sm text-erro">{erroLista}</div>
         ) : clientes.length === 0 ? (
           <div className="p-8 text-center">
-            <p className="text-sm font-medium text-slate-700">
+            <p className="text-sm font-medium text-texto">
               {busca.trim()
                 ? `Nenhum cliente encontrado para "${busca.trim()}".`
                 : 'Nenhum cliente cadastrado nesta barbearia ainda.'}
@@ -194,7 +194,7 @@ export default function ClientesPage() {
             <button
               type="button"
               onClick={() => navigate('/clientes/novo')}
-              className="mt-3 border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="mt-3 border border-campo-borda bg-superficie px-3 py-1.5 text-sm font-medium text-texto hover:bg-suave"
             >
               Cadastrar agora
             </button>
@@ -202,7 +202,7 @@ export default function ClientesPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="border-b border-linha bg-suave text-xs uppercase text-texto-suave">
                 <tr>
                   <th className="px-4 py-3">Nome</th>
                   <th className="px-4 py-3">Telefone</th>
@@ -210,14 +210,14 @@ export default function ClientesPage() {
                   <th className="px-4 py-3 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-linha">
                 {clientes.map((cliente) => (
-                  <tr key={cliente.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-medium text-slate-900">{cliente.nome}</td>
-                    <td className="px-4 py-3 text-slate-700">
+                  <tr key={cliente.id} className="hover:bg-suave">
+                    <td className="px-4 py-3 font-medium text-tinta">{cliente.nome}</td>
+                    <td className="px-4 py-3 text-texto">
                       {formatarTelefone(cliente.telefone)}
                     </td>
-                    <td className="px-4 py-3 text-slate-500">
+                    <td className="px-4 py-3 text-texto-suave">
                       {formatarDataCurta(cliente.criadoEm)}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -225,14 +225,14 @@ export default function ClientesPage() {
                         <button
                           type="button"
                           onClick={() => abrirEdicao(cliente)}
-                          className="border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                          className="border border-campo-borda bg-superficie px-2.5 py-1 text-xs font-medium text-texto hover:bg-neutro"
                         >
                           Editar
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleExcluir(cliente)}
-                          className="border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                          className="border border-erro bg-superficie px-2.5 py-1 text-xs font-medium text-erro hover:bg-erro hover:text-white"
                         >
                           Excluir
                         </button>
@@ -255,20 +255,20 @@ export default function ClientesPage() {
 
       {/* Modal de edição */}
       {clienteEditando && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-sombra/50 p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Editar cliente"
-            className="w-full max-w-md border border-slate-200 bg-white p-6 shadow-xl"
+            className="w-full max-w-md border border-linha bg-superficie p-6 shadow-xl"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">Editar cliente</h2>
+              <h2 className="text-lg font-bold text-tinta">Editar cliente</h2>
               <button
                 type="button"
                 onClick={() => setClienteEditando(null)}
                 disabled={salvandoEdicao}
-                className="px-2 py-1 text-sm text-slate-500 hover:bg-slate-100"
+                className="px-2 py-1 text-sm text-texto-suave hover:bg-neutro"
               >
                 ✕
               </button>
@@ -278,7 +278,7 @@ export default function ClientesPage() {
               <div>
                 <label
                   htmlFor="editar-cliente-nome"
-                  className="block text-sm font-medium text-slate-700"
+                  className="block text-sm font-medium text-texto"
                 >
                   Nome completo
                 </label>
@@ -288,14 +288,14 @@ export default function ClientesPage() {
                   value={editNome}
                   onChange={(e) => setEditNome(e.target.value)}
                   disabled={salvandoEdicao}
-                  className="mt-1 w-full border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="mt-1 w-full border border-campo-borda px-3 py-2 text-sm text-tinta focus:border-acao-escura focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="editar-cliente-telefone"
-                  className="block text-sm font-medium text-slate-700"
+                  className="block text-sm font-medium text-texto"
                 >
                   Telefone (com DDD)
                 </label>
@@ -305,12 +305,12 @@ export default function ClientesPage() {
                   value={editTelefone}
                   onChange={(e) => setEditTelefone(formatarTelefone(e.target.value))}
                   disabled={salvandoEdicao}
-                  className="mt-1 w-full border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="mt-1 w-full border border-campo-borda px-3 py-2 text-sm text-tinta focus:border-acao-escura focus:outline-none"
                 />
               </div>
 
               {erroEdicao && (
-                <div className="border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                <div className="border border-erro bg-superficie px-3 py-2 text-sm text-erro">
                   {erroEdicao}
                 </div>
               )}
@@ -320,14 +320,14 @@ export default function ClientesPage() {
                   type="button"
                   onClick={() => setClienteEditando(null)}
                   disabled={salvandoEdicao}
-                  className="border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="border border-campo-borda bg-superficie px-4 py-2 text-sm font-medium text-texto hover:bg-suave"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoEdicao}
-                  className="bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="bg-acao px-4 py-2 text-sm font-medium text-acao-texto hover:bg-acao-hover disabled:opacity-50"
                 >
                   {salvandoEdicao ? 'Salvando...' : 'Salvar alterações'}
                 </button>
