@@ -28,7 +28,7 @@ export class ClientesService {
     await this.empresas.validarEmpresaAtiva(empresaId);
 
     const termo = busca?.trim();
-    // "Ana 2" é um nome: só procura no telefone quando o termo não tem letras.
+    
     const digitos = termo && !/\p{L}/u.test(termo) ? termo.replace(/\D/g, '') : '';
 
     return this.prisma.cliente.findMany({
