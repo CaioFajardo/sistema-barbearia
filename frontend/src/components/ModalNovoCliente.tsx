@@ -1,5 +1,3 @@
-// Usado também pela tela de agendamento.
-// Mantenha as props abaixo para não quebrar quem usa o modal.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, mensagemDeErro } from '../services/api'
 import type { Cliente } from '../types'
