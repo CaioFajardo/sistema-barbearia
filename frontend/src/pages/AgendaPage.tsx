@@ -4,7 +4,7 @@ import CartaoAgendamento from '../components/CartaoAgendamento'
 import { useEmpresa } from '../contexts/EmpresaContext'
 import { api, mensagemDeErro } from '../services/api'
 import type { Agendamento } from '../types'
-import { diaEm } from '../utils/formatos'
+import { dataBR, dataISO, diaEm, mascararData } from '../utils/formatos'
 import { situacaoDe } from '../utils/situacao'
 
 const UM_DIA = 24 * 60 * 60_000
@@ -13,16 +13,6 @@ const ATALHOS = [
   { nome: 'Hoje', dias: 0 },
   { nome: 'Amanhã', dias: 1 },
 ]
-
-const dataBR = (iso: string) => iso.split('-').reverse().join('/')
-
-/** Converte DD/MM/AAAA em AAAA-MM-DD; vazio se a data não existir. */
-function dataISO(valor: string) {
-  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(valor)) return ''
-  const iso = valor.split('/').reverse().join('-')
-  const instante = Date.parse(iso + 'T00:00:00Z')
-  return Number.isFinite(instante) && new Date(instante).toISOString().slice(0, 10) === iso ? iso : ''
-}
 
 export default function AgendaPage() {
   const { empresa } = useEmpresa()
@@ -56,9 +46,7 @@ function Agenda() {
             value={digitada}
             aria-invalid={!data}
             onChange={(e) => {
-              const digitos = e.target.value.replace(/\D/g, '').slice(0, 8)
-              const partes = [digitos.slice(0, 2), digitos.slice(2, 4), digitos.slice(4)]
-              setDigitada(partes.filter(Boolean).join('/'))
+              setDigitada(mascararData(e.target.value))
             }}
           />
           {ATALHOS.map(({ nome, dias }) => (

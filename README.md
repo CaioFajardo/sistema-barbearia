@@ -80,11 +80,14 @@ Todas as rotas exigem o header `x-empresa-id`.
 | `GET /agendamentos` | Lista por situação: `filtro=pendentes` (padrão), `atrasados` ou `todos`; `data=AAAA-MM-DD` limita a um dia. |
 | `GET /agendamentos/disponibilidade` | Horários livres para `profissionalId`, `data` e `servicoIds`. |
 | `POST /agendamentos` | Marca: `clienteId`, `profissionalId`, `servicoIds` (um) e `inicio`. |
+| `GET /agendamentos/:id/disponibilidade` | Horários para remarcar um pendente: `profissionalId` e `data`. |
+| `PATCH /agendamentos/:id` | Remarca um pendente: `profissionalId` e `inicio`. |
 | `PATCH /agendamentos/:id/status` | Finaliza como `CONCLUIDO`, `FALTOU` ou `CANCELADO` (com `motivoCancelamento`). |
 
 Regras:
 
 - **Pendente** é todo agendamento ainda não finalizado, de qualquer data. **Atrasado** é o pendente cujo horário de término já passou. "Atrasado" e "Em andamento" são calculados, não gravados.
+- Remarcar vale para qualquer pendente. Muda profissional e horário; cliente, serviço, preço cobrado e duração continuam, mesmo que o serviço tenha sido editado ou inativado depois.
 - Concluído e Faltou só depois do início; Cancelado, a qualquer momento enquanto pendente. Os três são definitivos.
 - Expediente de todas as empresas: segunda a sexta das 8h às 18h, sábado das 8h às 12h, domingo fechado (horário de Brasília).
 
@@ -144,6 +147,7 @@ Cada resposta registra a solução adotada e o que foi descartado, com o motivo.
 - Uma tela só: cliente, profissional, data (já vem com hoje), serviço, horário e confirmação.
 - Os horários livres são calculados pela API, de 5 em 5 minutos, considerando a duração do serviço, o expediente e o que já está marcado. Não há intervalo entre atendimentos: um corte das 8h às 8h30 libera o próximo às 8h30.
 - A API recusa horário passado, ocupado ou fora do expediente, profissional ou serviço inativo e cliente com dois atendimentos ao mesmo tempo. Se o horário foi ocupado nesse meio tempo, a tela avisa e atualiza a lista.
+- Remarcar fica no cartão do Dashboard: escolhe profissional, data e um dos horários livres, sem perder o preço combinado.
 - Um agendamento termina de três formas: concluído, falta ou cancelado. Quem decide é o atendente, pelo dashboard.
 - Um serviço por agendamento; combinações são cadastradas como serviço ("Corte + barba").
 
@@ -151,7 +155,8 @@ Cada resposta registra a solução adotada e o que foi descartado, com o motivo.
 
 - Digitar o horário livremente: o atendente só descobriria o conflito depois de oferecer o horário.
 - Validar conflito apenas na tela: duas confirmações simultâneas gravariam o mesmo horário.
-- Vários serviços por agendamento e remarcação: aumentariam a tela e as regras; cancelar e marcar de novo resolve.
+- Vários serviços por agendamento: aumentariam a tela e as regras.
+- Remarcar cancelando e criando outro: o preço seria recalculado e o histórico mostraria um cancelamento que não houve.
 
 ### Erros e casos estranhos
 
@@ -254,7 +259,7 @@ Cada decisão registra a solução adotada e as alternativas descartadas, com o 
 ### Limitações conhecidas
 
 - Um serviço por agendamento.
-- Não há remarcação: é preciso cancelar e marcar de novo.
+- A remarcação não guarda o horário anterior e não troca cliente nem serviço.
 - Para ver os horários livres de um dia é preciso escolher o profissional.
 - Não é possível registrar um atendimento que já começou.
 - O expediente é fixo e igual para todas as empresas, sem feriados.

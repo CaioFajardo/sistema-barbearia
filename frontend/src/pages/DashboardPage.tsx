@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import CartaoAgendamento from '../components/CartaoAgendamento'
 import ModalFinalizar, { type Acao } from '../components/dashboard/ModalFinalizar'
+import ModalRemarcar from '../components/dashboard/ModalRemarcar'
 import { useEmpresa } from '../contexts/EmpresaContext'
 import { api, CHAVE_EMPRESA_ID, mensagemDeErro } from '../services/api'
 import type { Agendamento, Profissional } from '../types'
@@ -141,6 +142,7 @@ function Pendentes({
   const [itens, setItens] = useState<Agendamento[]>()
   const [erro, setErro] = useState('')
   const [selecionado, setSelecionado] = useState<{ agendamento: Agendamento; acao: Acao }>()
+  const [remarcando, setRemarcando] = useState<Agendamento>()
 
   useEffect(() => {
     let ativo = true
@@ -230,6 +232,14 @@ function Pendentes({
               )
               return (
                 <CartaoAgendamento key={item.id} agendamento={item} situacao={situacao}>
+                  <button
+                    type="button"
+                    className="btn-secundario"
+                    aria-label={`Remarcar: ${item.cliente?.nome ?? 'cliente indisponível'}`}
+                    onClick={() => setRemarcando(item)}
+                  >
+                    Remarcar
+                  </button>
                   {botao('CANCELADO', 'Cancelar', 'btn-secundario')}
                   {/* A API recusa concluir ou marcar falta antes do início. */}
                   {Date.parse(item.inicio) <= agora && (
@@ -244,6 +254,17 @@ function Pendentes({
           </section>
         )
       })}
+
+      {remarcando && (
+        <ModalRemarcar
+          agendamento={remarcando}
+          aoFechar={() => setRemarcando(undefined)}
+          aoSalvar={(mensagem) => {
+            setRemarcando(undefined)
+            aoAtualizar(mensagem)
+          }}
+        />
+      )}
 
       {selecionado && (
         <ModalFinalizar

@@ -115,6 +115,20 @@ x-empresa-id: {{empresa}}
     "servicoIds": [1]
 }
 
+### Horários para remarcar
+GET {{api}}/agendamentos/1/disponibilidade?profissionalId=1&data=2027-01-05
+x-empresa-id: {{empresa}}
+
+### Remarcar (mantém serviço, preço e duração)
+PATCH {{api}}/agendamentos/1
+Content-Type: application/json
+x-empresa-id: {{empresa}}
+
+{
+    "profissionalId": 1,
+    "inicio": "2027-01-05T14:00:00-03:00"
+}
+
 ### Finalizar (CONCLUIDO e FALTOU só depois do início)
 PATCH {{api}}/agendamentos/1/status
 Content-Type: application/json

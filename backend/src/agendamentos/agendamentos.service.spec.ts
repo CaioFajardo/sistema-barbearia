@@ -1,0 +1,189 @@
+// Regras de marcação sem MySQL: um banco em memória aplica os mesmos filtros que o serviço pede.
+// As travas (FOR UPDATE) e a concorrência só são cobertas pelo teste e2e.
+import 'reflect-metadata';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { AgendamentosService } from './agendamentos.service.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import type { EmpresasService } from '../empresas/empresas.service.js';
+
+type Linha = Record<string, any>;
+
+function atende(linha: Linha, where: Linha): boolean {
+  return Object.entries(where).every(([campo, condicao]) => {
+    const valor = linha[campo];
+    if (condicao === null || typeof condicao !== 'object' || condicao instanceof Date) {
+      return valor instanceof Date ? valor.getTime() === condicao.getTime() : valor === condicao;
+    }
+    if ('not' in condicao) return valor !== condicao.not;
+    if ('in' in condicao) return condicao.in.includes(valor);
+    if ('lt' in condicao && !(valor < condicao.lt)) return false;
+    if ('gt' in condicao && !(valor > condicao.gt)) return false;
+    return true;
+  });
+}
+
+const horario = (hora: string, data = '2027-01-05') => new Date(`${data}T${hora}:00-03:00`);
+
+function criarBanco() {
+  const agendamentos: Linha[] = [];
+  const profissionais: Linha[] = [
+    { id: 1, empresaId: 7, nome: 'Renan', ativo: true },
+    { id: 2, empresaId: 7, nome: 'Diego', ativo: true },
+    { id: 3, empresaId: 7, nome: 'Paulo', ativo: false },
+    { id: 9, empresaId: 8, nome: 'De outra empresa', ativo: true },
+  ];
+  const clientes: Linha[] = [
+    { id: 1, empresaId: 7 },
+    { id: 2, empresaId: 7 },
+  ];
+  const servicos: Linha[] = [
+    { id: 1, empresaId: 7, nome: 'Corte', preco: 45.1, duracaoMin: 30, ativo: true },
+    { id: 2, empresaId: 7, nome: 'Barba', preco: 35.2, duracaoMin: 20, ativo: true },
+    { id: 3, empresaId: 7, nome: 'Relaxamento', preco: 80, duracaoMin: 60, ativo: false },
+  ];
+  const consulta = (linhas: Linha[]) => ({
+    findFirst: async ({ where }: Linha) => linhas.find((l) => atende(l, where)) ?? null,
+    findMany: async ({ where }: Linha) => linhas.filter((l) => atende(l, where)),
+  });
+
+  const db = {
+    profissional: consulta(profissionais),
+    servico: consulta(servicos),
+    agendamento: {
+      ...consulta(agendamentos),
+      create: async ({ data }: Linha) => {
+        const novo = { id: agendamentos.length + 1, status: 'AGENDADO', ...data };
+        agendamentos.push(novo);
+        return novo;
+      },
+      updateMany: async ({ where, data }: Linha) => {
+        const alvos = agendamentos.filter((l) => atende(l, where));
+        alvos.forEach((l) => Object.assign(l, data));
+        return { count: alvos.length };
+      },
+    },
+    $queryRaw: async (partes: TemplateStringsArray, id: number, empresaId: number) => {
+      const sql = partes.join('?');
+      const tabela = sql.includes('FROM clientes')
+        ? clientes
+        : sql.includes('FROM profissionais')
+          ? profissionais
+          : agendamentos;
+      return tabela.filter((l) => l.id === id && l.empresaId === empresaId);
+    },
+    $transaction: async (tarefa: (tx: unknown) => unknown) => tarefa(db),
+  };
+  return { db, agendamentos, profissionais, servicos };
+}
+
+describe('Marcação e remarcação', () => {
+  let banco: ReturnType<typeof criarBanco>;
+  let service: AgendamentosService;
+
+  /** Agendamento já gravado: terça, 10h às 10h30, cliente 1 com o profissional 1. */
+  function marcado(dados: Linha = {}) {
+    const linha = {
+      id: banco.agendamentos.length + 1,
+      empresaId: 7,
+      clienteId: 1,
+      profissionalId: 1,
+      status: 'AGENDADO',
+      inicio: horario('10:00'),
+      fim: horario('10:30'),
+      ...dados,
+    };
+    banco.agendamentos.push(linha);
+    return linha;
+  }
+
+  const novo = (dados: Linha = {}) =>
+    service.create(7, {
+      clienteId: 1,
+      profissionalId: 1,
+      servicoIds: [1],
+      inicio: horario('10:00').toISOString(),
+      ...dados,
+    });
+
+  const remarcar = (id: number, hora: string, profissionalId = 1, data?: string) =>
+    service.remarcar(7, id, { profissionalId, inicio: horario(hora, data).toISOString() });
+
+  const inicios = (horarios: { inicio: Date }[]) => horarios.map((h) => h.inicio.getTime());
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Segunda-feira, antes da abertura.
+    vi.setSystemTime(horario('07:00', '2027-01-04'));
+    banco = criarBanco();
+    service = new AgendamentosService(
+      banco.db as unknown as PrismaService,
+      { validarEmpresaAtiva: vi.fn() } as unknown as EmpresasService,
+    );
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('aceita atendimentos encostados, sem intervalo', async () => {
+    marcado();
+    await expect(novo({ clienteId: 2, inicio: horario('09:30').toISOString() })).resolves.toBeDefined();
+    await expect(novo({ clienteId: 2, inicio: horario('10:30').toISOString() })).resolves.toBeDefined();
+    await expect(novo({ clienteId: 2, inicio: horario('10:25').toISOString() })).rejects.toThrow(ConflictException);
+  });
+
+  it('remarca mantendo a duração, mesmo que o serviço tenha mudado', async () => {
+    const atual = marcado({ fim: horario('10:40') });
+    banco.servicos[0].duracaoMin = 90;
+    await remarcar(atual.id, '14:00', 2);
+    expect(atual).toMatchObject({ profissionalId: 2, inicio: horario('14:00'), fim: horario('14:40') });
+    expect(banco.agendamentos).toHaveLength(1);
+  });
+
+  it('não considera o próprio agendamento um conflito', async () => {
+    const atual = marcado();
+    await remarcar(atual.id, '10:15');
+    expect(atual.inicio).toEqual(horario('10:15'));
+  });
+
+  it('recusa remarcar sobre outro atendimento do profissional ou do cliente', async () => {
+    const atual = marcado();
+    marcado({ clienteId: 2, inicio: horario('14:00'), fim: horario('14:30') });
+    marcado({ profissionalId: 2, inicio: horario('16:00'), fim: horario('16:30') });
+    await expect(remarcar(atual.id, '14:15')).rejects.toThrow('indisponível');
+    await expect(remarcar(atual.id, '16:15')).rejects.toThrow('O cliente já tem');
+    expect(atual.inicio).toEqual(horario('10:00'));
+  });
+
+  it('aplica o expediente e o horário futuro na remarcação', async () => {
+    const atual = marcado();
+    await expect(remarcar(atual.id, '17:45')).rejects.toThrow(BadRequestException);
+    await expect(remarcar(atual.id, '10:00', 1, '2027-01-10')).rejects.toThrow('domingos');
+    await expect(remarcar(atual.id, '10:00', 1, '2027-01-02')).rejects.toThrow(BadRequestException);
+  });
+
+  it.each(['CONCLUIDO', 'CANCELADO', 'FALTOU'])('não remarca agendamento %s', async (status) => {
+    const atual = marcado({ status });
+    await expect(remarcar(atual.id, '14:00')).rejects.toThrow(ConflictException);
+  });
+
+  it('não remarca para profissional inativo ou de outra empresa, nem agendamento alheio', async () => {
+    const atual = marcado();
+    const alheio = marcado({ empresaId: 8, profissionalId: 9 });
+    await expect(remarcar(atual.id, '14:00', 3)).rejects.toThrow('inativo');
+    await expect(remarcar(atual.id, '14:00', 9)).rejects.toThrow(NotFoundException);
+    await expect(remarcar(alheio.id, '14:00')).rejects.toThrow(NotFoundException);
+    expect(atual.profissionalId).toBe(1);
+  });
+
+  it('oferece para remarcação os horários que ignoram o próprio agendamento', async () => {
+    const atual = marcado({ fim: horario('10:40') });
+    marcado({ clienteId: 2, inicio: horario('11:00'), fim: horario('11:30') });
+    const { duracaoTotal, horarios } = await service.disponibilidadeDeRemarcacao(7, atual.id, {
+      profissionalId: 1,
+      data: '2027-01-05',
+    });
+    expect(duracaoTotal).toBe(40);
+    expect(inicios(horarios)).toContain(horario('10:00').getTime());
+    expect(inicios(horarios)).toContain(horario('10:20').getTime());
+    expect(inicios(horarios)).not.toContain(horario('10:25').getTime());
+  });
+});

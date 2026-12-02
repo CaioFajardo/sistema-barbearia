@@ -107,7 +107,7 @@ describe('Dashboard operacional', () => {
       const motivoCancelamento = status === 'CANCELADO' ? 'Cliente solicitou' : undefined;
       await service.atualizarStatus(7, 3, { status, motivoCancelamento });
       expect(banco.agendamento.updateMany).toHaveBeenCalledWith({
-        where: { id: 3, empresaId: 7, status: 'AGENDADO' },
+        where: { id: 3, empresaId: 7, status: 'AGENDADO', inicio: jaComecou },
         data: { status, motivoCancelamento: motivoCancelamento ?? null },
       });
     },

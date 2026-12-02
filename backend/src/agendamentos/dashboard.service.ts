@@ -88,9 +88,10 @@ export class DashboardService {
       );
 
     // A condição é conferida pelo banco no mesmo comando que altera o registro.
-    // Duas requisições concorrentes não conseguem finalizar o mesmo agendamento.
+    // Duas requisições concorrentes não conseguem finalizar o mesmo agendamento,
+    // nem finalizar um que acabou de ser remarcado para outro horário.
     const resultado = await this.prisma.agendamento.updateMany({
-      where: { id, empresaId, status: 'AGENDADO' },
+      where: { id, empresaId, status: 'AGENDADO', inicio: existente.inicio },
       data: { status: dto.status, motivoCancelamento: dto.status === 'CANCELADO' ? motivo : null },
     });
     if (resultado.count !== 1)

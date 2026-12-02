@@ -5,7 +5,7 @@ import SeletorCliente from '../components/SeletorCliente'
 import { useEmpresa } from '../contexts/EmpresaContext'
 import { api, ApiError, mensagemDeErro } from '../services/api'
 import type { Agendamento, Cliente, Profissional, Servico } from '../types'
-import { formatarMoeda } from '../utils/formatos'
+import { dataBR, dataISO, formatarMoeda, mascararData } from '../utils/formatos'
 import { useFormularioPendente } from '../utils/formularioPendente'
 
 interface Disponibilidade {
@@ -31,20 +31,6 @@ const dataHoraLocal = new Intl.DateTimeFormat('pt-BR', {
   timeStyle: 'short',
 })
 
-function dataBrasileira(dataIso: string) {
-  return dataIso.split('-').reverse().join('/')
-}
-
-function dataDaConsulta(dataBrasileira: string) {
-  const formato = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataBrasileira)
-  if (!formato) return ''
-
-  const [, dia, mes, ano] = formato
-  const iso = `${ano}-${mes}-${dia}`
-  const data = new Date(`${iso}T00:00:00Z`)
-  return Number.isFinite(data.getTime()) && data.toISOString().slice(0, 10) === iso ? iso : ''
-}
-
 export default function AgendamentosPage() {
   const { empresa } = useEmpresa()
   return empresa && <FormularioAgendamento key={empresa.id} />
@@ -59,7 +45,7 @@ function FormularioAgendamento() {
   const [profissionalId, setProfissionalId] = useState('')
   const [servicoId, setServicoId] = useState<number>()
   const [hoje] = useState(() => dataLocal.format(new Date()))
-  const [dataDigitada, setDataDigitada] = useState(() => dataBrasileira(hoje))
+  const [dataDigitada, setDataDigitada] = useState(() => dataBR(hoje))
   const [inicio, setInicio] = useState('')
   const [versaoConsulta, setVersaoConsulta] = useState(0)
   const [resultado, setResultado] = useState<{ chave: string; consulta: Consulta }>()
@@ -69,7 +55,7 @@ function FormularioAgendamento() {
   const [alterado, setAlterado] = useState(false)
   useFormularioPendente(alterado)
 
-  const data = dataDaConsulta(dataDigitada)
+  const data = dataISO(dataDigitada)
   const erroData = data && data < hoje
     ? 'Escolha a data de hoje ou uma data futura.'
     : dataDigitada.length === 10 && !data ? 'Informe uma data válida.' : ''
@@ -108,9 +94,7 @@ function FormularioAgendamento() {
   }, [consultaUrl, chave])
 
   function alterarData(valor: string) {
-    const digitos = valor.replace(/\D/g, '').slice(0, 8)
-    const partes = [digitos.slice(0, 2), digitos.slice(2, 4), digitos.slice(4)]
-    setDataDigitada(partes.filter(Boolean).join('/'))
+    setDataDigitada(mascararData(valor))
     setErroConfirmacao('')
     setVersaoConsulta((versao) => versao + 1)
   }
@@ -223,7 +207,7 @@ function FormularioAgendamento() {
                         e.preventDefault()
                         e.currentTarget.showPicker()
                       }}
-                      onChange={(e) => alterarData(dataBrasileira(e.target.value))} />
+                      onChange={(e) => alterarData(dataBR(e.target.value))} />
                   </div>
                 </div>
                 {erroData && <p id="erro-data-agendamento" className="mt-1 text-sm text-red-700">{erroData}</p>}
