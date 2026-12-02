@@ -3,7 +3,10 @@
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { AgendamentosService } from './agendamentos.service.js';
+import { AgendaQueryDto } from './dto/agenda-query.dto.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { EmpresasService } from '../empresas/empresas.service.js';
 
@@ -172,6 +175,36 @@ describe('Marcação e remarcação', () => {
     await expect(remarcar(atual.id, '14:00', 9)).rejects.toThrow(NotFoundException);
     await expect(remarcar(alheio.id, '14:00')).rejects.toThrow(NotFoundException);
     expect(atual.profissionalId).toBe(1);
+  });
+
+  it('soma preço e duração de vários serviços e grava o preço de cada um', async () => {
+    const consulta = await service.disponibilidade(7, { profissionalId: 1, data: '2027-01-05', servicoIds: [1, 2] });
+    expect(consulta).toMatchObject({ precoTotal: 80.3, duracaoTotal: 50 });
+
+    const criado = await novo({ servicoIds: [1, 2] });
+    expect(criado).toMatchObject({ precoTotal: 80.3, duracaoTotal: 50, fim: horario('10:50') });
+    expect(banco.agendamentos[0].servicos.create).toEqual([
+      { servicoId: 1, precoCobrado: 45.1 },
+      { servicoId: 2, precoCobrado: 35.2 },
+    ]);
+  });
+
+  it('recusa a lista com serviço inativo ou de outra empresa', async () => {
+    await expect(novo({ servicoIds: [1, 3] })).rejects.toThrow('Serviço inativo não pode ser agendado: Relaxamento');
+    await expect(novo({ servicoIds: [1, 99] })).rejects.toThrow(NotFoundException);
+    expect(banco.agendamentos).toHaveLength(0);
+  });
+
+  it.each([
+    [{ servicoIds: '1' }, 0],
+    [{ servicoIds: ['1', '2'] }, 0],
+    [{ servicoIds: ['1', '1'] }, 1],
+    [{ servicoIds: [] }, 1],
+    [{}, 1],
+  ])('valida os serviços da consulta %o', async (parametros, erros) => {
+    vi.useRealTimers();
+    const dto = plainToInstance(AgendaQueryDto, { profissionalId: '1', data: '2027-01-05', ...parametros });
+    expect(await validate(dto)).toHaveLength(erros);
   });
 
   it('oferece para remarcação os horários que ignoram o próprio agendamento', async () => {

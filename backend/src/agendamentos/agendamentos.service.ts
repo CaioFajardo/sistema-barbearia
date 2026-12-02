@@ -22,6 +22,16 @@ const FUSO_BRASILIA = -3 * HORA;
 const PASSO_DOS_HORARIOS = 5 * MINUTO;
 const MAIOR_ID = 2_147_483_647;
 
+type ServicoEscolhido = { preco: number; duracaoMin: number };
+
+/** Preço (em centavos exatos) e duração dos serviços somados. */
+function totais(servicos: ServicoEscolhido[]) {
+  return {
+    precoTotal: Math.round(servicos.reduce((total, s) => total + s.preco, 0) * 100) / 100,
+    duracaoTotal: servicos.reduce((total, s) => total + s.duracaoMin, 0),
+  };
+}
+
 export interface Periodo {
   inicio: Date;
   fim: Date;
@@ -76,8 +86,9 @@ export class AgendamentosService {
   async disponibilidade(empresaId: number, dto: AgendaQueryDto) {
     await this.empresas.validarEmpresaAtiva(empresaId);
     await this.validarProfissional(this.prisma, empresaId, dto.profissionalId);
-    const servico = await this.buscarServico(this.prisma, empresaId, dto.servicoIds[0]);
-    const { preco: precoTotal, duracaoMin: duracaoTotal } = servico;
+    const { precoTotal, duracaoTotal } = totais(
+      await this.buscarServicos(this.prisma, empresaId, dto.servicoIds),
+    );
     const horarios = await this.horariosLivres(empresaId, dto.profissionalId, dto.data, duracaoTotal);
     return { precoTotal, duracaoTotal, horarios };
   }
@@ -100,8 +111,8 @@ export class AgendamentosService {
       await this.travarProfissional(tx, empresaId, dto.profissionalId);
       await this.travarCliente(tx, empresaId, dto.clienteId);
 
-      const servico = await this.buscarServico(tx, empresaId, dto.servicoIds[0]);
-      const { preco: precoTotal, duracaoMin: duracaoTotal } = servico;
+      const servicos = await this.buscarServicos(tx, empresaId, dto.servicoIds);
+      const { precoTotal, duracaoTotal } = totais(servicos);
       const fim = new Date(inicio.getTime() + duracaoTotal * MINUTO);
       await this.validarPeriodo(tx, empresaId, dto.profissionalId, dto.clienteId, { inicio, fim });
 
@@ -113,7 +124,7 @@ export class AgendamentosService {
           clienteId: dto.clienteId,
           profissionalId: dto.profissionalId,
           servicos: {
-            create: { servicoId: servico.id, precoCobrado: precoTotal },
+            create: servicos.map((servico) => ({ servicoId: servico.id, precoCobrado: servico.preco })),
           },
         },
         include: DETALHES,
@@ -275,14 +286,16 @@ export class AgendamentosService {
     }
   }
 
-  private async buscarServico(db: Prisma.TransactionClient, empresaId: number, servicoId: number) {
-    const servico = await db.servico.findFirst({ where: { empresaId, id: servicoId } });
-    if (!servico) {
+  private async buscarServicos(db: Prisma.TransactionClient, empresaId: number, ids: number[]) {
+    const servicos = await db.servico.findMany({ where: { empresaId, id: { in: ids } } });
+    if (servicos.length !== ids.length) {
       throw new NotFoundException('Serviço não encontrado nesta empresa');
     }
-    if (!servico.ativo) {
-      throw new BadRequestException(`Serviço inativo não pode ser agendado: ${servico.nome}`);
+    const inativos = servicos.filter((servico) => !servico.ativo);
+    if (inativos.length > 0) {
+      const nomes = inativos.map((servico) => servico.nome).join(', ');
+      throw new BadRequestException(`Serviço inativo não pode ser agendado: ${nomes}`);
     }
-    return servico;
+    return servicos;
   }
 }

@@ -79,7 +79,7 @@ Todas as rotas exigem o header `x-empresa-id`.
 | --- | --- |
 | `GET /agendamentos` | Lista por situação: `filtro=pendentes` (padrão), `atrasados` ou `todos`; `data=AAAA-MM-DD` limita a um dia. |
 | `GET /agendamentos/disponibilidade` | Horários livres para `profissionalId`, `data` e `servicoIds`. |
-| `POST /agendamentos` | Marca: `clienteId`, `profissionalId`, `servicoIds` (um) e `inicio`. |
+| `POST /agendamentos` | Marca: `clienteId`, `profissionalId`, `servicoIds` (de um a dez, sem repetir) e `inicio`. |
 | `GET /agendamentos/:id/disponibilidade` | Horários para remarcar um pendente: `profissionalId` e `data`. |
 | `PATCH /agendamentos/:id` | Remarca um pendente: `profissionalId` e `inicio`. |
 | `PATCH /agendamentos/:id/status` | Finaliza como `CONCLUIDO`, `FALTOU` ou `CANCELADO` (com `motivoCancelamento`). |
@@ -149,13 +149,13 @@ Cada resposta registra a solução adotada e o que foi descartado, com o motivo.
 - A API recusa horário passado, ocupado ou fora do expediente, profissional ou serviço inativo e cliente com dois atendimentos ao mesmo tempo. Se o horário foi ocupado nesse meio tempo, a tela avisa e atualiza a lista.
 - Remarcar fica no cartão do Dashboard: escolhe profissional, data e um dos horários livres, sem perder o preço combinado.
 - Um agendamento termina de três formas: concluído, falta ou cancelado. Quem decide é o atendente, pelo dashboard.
-- Um serviço por agendamento; combinações são cadastradas como serviço ("Corte + barba").
+- Um agendamento pode ter até dez serviços diferentes: a duração e o preço são somados, e o preço de cada um é guardado. Combinações com preço próprio continuam podendo ser cadastradas como serviço ("Corte + barba").
 
 **Descartado:**
 
 - Digitar o horário livremente: o atendente só descobriria o conflito depois de oferecer o horário.
 - Validar conflito apenas na tela: duas confirmações simultâneas gravariam o mesmo horário.
-- Vários serviços por agendamento: aumentariam a tela e as regras.
+- Repetir o mesmo serviço no agendamento (com quantidade): caso raro, que a tabela atual não guarda.
 - Remarcar cancelando e criando outro: o preço seria recalculado e o histórico mostraria um cancelamento que não houve.
 
 ### Erros e casos estranhos
@@ -258,7 +258,6 @@ Cada decisão registra a solução adotada e as alternativas descartadas, com o 
 
 ### Limitações conhecidas
 
-- Um serviço por agendamento.
 - A remarcação não guarda o horário anterior e não troca cliente nem serviço.
 - Para ver os horários livres de um dia é preciso escolher o profissional.
 - Não é possível registrar um atendimento que já começou.

@@ -112,7 +112,7 @@ x-empresa-id: {{empresa}}
     "clienteId": 1,
     "profissionalId": 1,
     "inicio": "2027-01-05T10:00:00-03:00",
-    "servicoIds": [1]
+    "servicoIds": [1, 2]
 }
 
 ### Horários para remarcar

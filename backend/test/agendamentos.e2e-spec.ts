@@ -94,11 +94,16 @@ describe('Novo agendamento (e2e)', () => {
     }
   });
 
-  it('aceita um único serviço e usa o preço e a duração cadastrados', async () => {
+  it('soma preço e duração dos serviços escolhidos, sem repetir', async () => {
     const dados = await criarEmpresa();
     const varios = [...dados.servicoIds, dados.barbaId];
-    await consultar(dados, varios).expect(400);
-    await confirmar({ ...dados, servicoIds: varios }, '09:00').expect(400);
+    const cotacao = await consultar(dados, varios).expect(200);
+    expect(cotacao.body).toMatchObject({ precoTotal: 40.1, duracaoTotal: 65 });
+    const dupla = await confirmar({ ...dados, servicoIds: varios }, '08:00').expect(201);
+    expect(dupla.body).toMatchObject({ precoTotal: 40.1, duracaoTotal: 65, fim: horario('09:05') });
+    expect(dupla.body.servicos.map((s: { precoCobrado: number }) => s.precoCobrado).sort()).toEqual([10.2, 29.9]);
+    await consultar(dados, []).expect(400);
+    await confirmar({ ...dados, servicoIds: [dados.barbaId, dados.barbaId] }, '12:00').expect(400);
 
     const barba = await consultar(dados, [dados.barbaId]).expect(200);
     expect(barba.body).toMatchObject({ precoTotal: 10.2, duracaoTotal: 25 });

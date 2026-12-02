@@ -148,7 +148,7 @@ export default function ModalRemarcar({
             {formatarDataHora(agendamento.inicio)}
           </p>
           <p className="mt-1 text-sm text-slate-600">
-            Serviço e preço ({formatarMoeda(preco)}) continuam os mesmos.
+            Serviços e preço ({formatarMoeda(preco)}) continuam os mesmos.
           </p>
         </div>
 
