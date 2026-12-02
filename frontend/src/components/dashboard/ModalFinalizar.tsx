@@ -1,18 +1,41 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Agendamento } from '../../types'
+import type { Agendamento, StatusAgendamento } from '../../types'
 import { api, mensagemDeErro } from '../../services/api'
 import { formatarDataHora } from '../../utils/formatos'
 
+export type Acao = Exclude<StatusAgendamento, 'AGENDADO'>
+
+const TEXTOS: Record<Acao, { titulo: string; descricao: string; confirmar: string; sucesso: string }> = {
+  CONCLUIDO: {
+    titulo: 'Concluir atendimento',
+    descricao: 'O atendimento será registrado como realizado.',
+    confirmar: 'Confirmar conclusão',
+    sucesso: 'Atendimento concluído.',
+  },
+  FALTOU: {
+    titulo: 'Cliente não compareceu',
+    descricao: 'O agendamento será registrado como falta.',
+    confirmar: 'Confirmar falta',
+    sucesso: 'Falta registrada.',
+  },
+  CANCELADO: {
+    titulo: 'Cancelar agendamento',
+    descricao: 'Informe o motivo do cancelamento.',
+    confirmar: 'Confirmar cancelamento',
+    sucesso: 'Agendamento cancelado.',
+  },
+}
+
 export default function ModalFinalizar({
   agendamento,
-  cancelando,
+  acao,
   aoFechar,
   aoSalvar,
 }: {
   agendamento: Agendamento
-  cancelando: boolean
+  acao: Acao
   aoFechar: () => void
-  aoSalvar: () => void
+  aoSalvar: (mensagem: string) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const enviando = useRef(false)
@@ -20,6 +43,8 @@ export default function ModalFinalizar({
   const [salvando, setSalvando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState('')
+  const textos = TEXTOS[acao]
+  const cancelando = acao === 'CANCELADO'
 
   useEffect(() => {
     ativo.current = true
@@ -39,10 +64,11 @@ export default function ModalFinalizar({
     setSalvando(true)
     setErro('')
     try {
-      await api.patch(`/agendamentos/${agendamento.id}/status`, cancelando
-        ? { status: 'CANCELADO', motivoCancelamento: motivo.trim() }
-        : { status: 'CONCLUIDO' })
-      if (ativo.current) aoSalvar()
+      await api.patch(`/agendamentos/${agendamento.id}/status`, {
+        status: acao,
+        motivoCancelamento: cancelando ? motivo.trim() : undefined,
+      })
+      if (ativo.current) aoSalvar(textos.sucesso)
     } catch (falha) {
       if (ativo.current) setErro(mensagemDeErro(falha))
     } finally {
@@ -63,43 +89,38 @@ export default function ModalFinalizar({
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50"
     >
       <h2 id="titulo-finalizar" className="text-xl font-semibold">
-        {cancelando ? 'Cancelar agendamento' : 'Finalizar agendamento'}
+        {textos.titulo}
       </h2>
       <p className="mt-2">
         {agendamento.cliente?.nome ?? 'Cliente indisponível'} ·{' '}
         {formatarDataHora(agendamento.inicio)}
       </p>
       <p id="descricao-finalizar" className="mt-2 text-sm text-slate-600">
-        {cancelando ? 'Informe o motivo do cancelamento.' : 'Confira o resultado. Após confirmar, o status não poderá ser alterado.'}
+        {textos.descricao} <strong>Depois de confirmar, não há como voltar atrás.</strong>
       </p>
-      {cancelando ? (
+      {cancelando && (
         <>
           <label className="rotulo mt-4" htmlFor="motivo-cancelamento">Motivo do cancelamento</label>
           <textarea id="motivo-cancelamento" className="campo" rows={3} required maxLength={500}
             autoFocus disabled={salvando} value={motivo} onChange={(evento) => setMotivo(evento.target.value)} />
         </>
-      ) : null}
+      )}
       {erro && (
         <p role="alert" className="alerta-erro mt-4">
           {erro}
         </p>
       )}
       <div className="mt-6 flex justify-end gap-2">
-        <button
-          type="button"
-          className="btn-secundario"
-          disabled={salvando}
-          onClick={aoFechar}
-        >
+        <button type="button" className="btn-secundario" disabled={salvando} onClick={aoFechar}>
           Voltar
         </button>
         <button
           type="button"
-          className={cancelando ? 'btn-perigo' : 'btn-primario'}
+          className={acao === 'CONCLUIDO' ? 'btn-primario' : 'btn-perigo'}
           disabled={salvando || (cancelando && !motivo.trim())}
           onClick={confirmar}
         >
-          {salvando ? 'Salvando…' : cancelando ? 'Confirmar cancelamento' : 'Confirmar finalização'}
+          {salvando ? 'Salvando…' : textos.confirmar}
         </button>
       </div>
     </dialog>

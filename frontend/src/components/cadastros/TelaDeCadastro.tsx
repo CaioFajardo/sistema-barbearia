@@ -1,5 +1,6 @@
 import { Pencil, Plus, Power, PowerOff } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { api, mensagemDeErro } from '../../services/api'
 import ModalDeCadastro, { type CampoDoFormulario } from './ModalDeCadastro'
 
@@ -13,7 +14,7 @@ interface Props<T extends Registro> {
   titulo: string
   /** Nome no singular, em minúsculas (ex.: "serviço"). */
   singular: string
-  /** Caminho da API (ex.: "/servicos"). */
+  /** Caminho da API e também da tela (ex.: "/servicos"). */
   recurso: string
   /** Colunas exibidas entre o nome e a situação. */
   colunas?: { titulo: string; valor: (registro: T) => ReactNode }[]
@@ -44,8 +45,16 @@ export default function TelaDeCadastro<T extends Registro>({
   const [erroDaLista, setErroDaLista] = useState('')
   const [erroDaSituacao, setErroDaSituacao] = useState('')
   const [alterando, setAlterando] = useState<number[]>([])
+  const [editando, setEditando] = useState<T>()
+  const navigate = useNavigate()
+  const novo = useLocation().pathname.endsWith('/novo')
   // undefined: formulário fechado; null: novo cadastro.
-  const [editando, setEditando] = useState<T | null | undefined>(undefined)
+  const noFormulario = novo ? null : editando
+
+  function fecharFormulario() {
+    setEditando(undefined)
+    if (novo) navigate(recurso, { replace: true })
+  }
 
   const carregar = useCallback(
     () =>
@@ -65,9 +74,9 @@ export default function TelaDeCadastro<T extends Registro>({
 
   async function salvar(dados: Record<string, unknown>) {
     // Erros sobem para o modal, que os exibe sem perder o que foi digitado.
-    if (editando) await api.patch(`${recurso}/${editando.id}`, dados)
+    if (noFormulario) await api.patch(`${recurso}/${noFormulario.id}`, dados)
     else await api.post(recurso, dados)
-    setEditando(undefined)
+    fecharFormulario()
     await carregar()
   }
 
@@ -93,7 +102,7 @@ export default function TelaDeCadastro<T extends Registro>({
     <section className="max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{titulo}</h1>
-        <button type="button" className="btn-primario" onClick={() => setEditando(null)}>
+        <button type="button" className="btn-primario" onClick={() => navigate(`${recurso}/novo`)}>
           <Plus size={16} /> Novo {singular}
         </button>
       </div>
@@ -199,13 +208,13 @@ export default function TelaDeCadastro<T extends Registro>({
         </div>
       )}
 
-      {editando !== undefined && (
+      {noFormulario !== undefined && (
         <ModalDeCadastro
-          titulo={editando ? `Editar ${singular}` : `Novo ${singular}`}
+          titulo={noFormulario ? `Editar ${singular}` : `Novo ${singular}`}
           campos={campos}
-          registro={editando}
+          registro={noFormulario}
           onSalvar={salvar}
-          onFechar={() => setEditando(undefined)}
+          onFechar={fecharFormulario}
         />
       )}
     </section>

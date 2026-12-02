@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import ModalNovoCliente, { formatarTelefone } from '../components/ModalNovoCliente'
 import { api, mensagemDeErro } from '../services/api'
 import type { Cliente } from '../types'
@@ -16,7 +17,9 @@ export default function ClientesPage() {
   const [erroLista, setErroLista] = useState<string | null>(null)
   const [avisoAcao, setAvisoAcao] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
 
-  const [modalNovoAberto, setModalNovoAberto] = useState(false)
+  // O formulário de cadastro tem endereço próprio, aberto também pelo menu.
+  const navigate = useNavigate()
+  const modalNovoAberto = useLocation().pathname.endsWith('/novo')
 
   // Estado para modal de edição
   const [clienteEditando, setClienteEditando] = useState<Cliente | null>(null)
@@ -128,7 +131,7 @@ export default function ClientesPage() {
           type="button"
           onClick={() => {
             setAvisoAcao(null)
-            setModalNovoAberto(true)
+            navigate('/clientes/novo')
           }}
           className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
         >
@@ -190,7 +193,7 @@ export default function ClientesPage() {
             </p>
             <button
               type="button"
-              onClick={() => setModalNovoAberto(true)}
+              onClick={() => navigate('/clientes/novo')}
               className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Cadastrar agora
@@ -246,7 +249,7 @@ export default function ClientesPage() {
       {/* Modal reutilizável de cadastro */}
       <ModalNovoCliente
         aberto={modalNovoAberto}
-        onFechar={() => setModalNovoAberto(false)}
+        onFechar={() => navigate('/clientes', { replace: true })}
         onClienteCriado={handleClienteCriado}
       />
 
