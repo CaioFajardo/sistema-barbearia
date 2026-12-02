@@ -3,8 +3,7 @@
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
 /** Chave do localStorage com o id da empresa ativa (gravada pelo EmpresaContext). */
-const modoDemo = import.meta.env.DEV && import.meta.env.MODE === 'demo'
-export const CHAVE_EMPRESA_ID = modoDemo ? 'empresaIdDemo' : 'empresaId'
+export const CHAVE_EMPRESA_ID = 'empresaId'
 
 // Avisos globais: o restante do app se inscreve sem que cada tela precise tratar.
 type Ouvinte<T> = (valor: T) => void
@@ -45,7 +44,7 @@ export function mensagemDeErro(erro: unknown): string {
 
 // Mensagens que o NestJS e o class-validator geram em inglês
 const TRADUCOES: [RegExp, string][] = [
-  [/^Internal server error$/, 'Erro interno no servidor. Veja o terminal do back-end.'],
+  [/^Internal server error$/, 'Erro interno no servidor. Tente novamente em instantes.'],
   [/^Cannot (\w+) (.+)$/, 'Recurso ainda não disponível na API ($1 $2).'],
   [/^Validation failed.*$/, 'Identificador inválido.'],
   [/^each value in (\w+) must be an integer number$/, 'Todos os itens de "$1" devem ser números inteiros.'],
@@ -87,9 +86,7 @@ async function requisitar<T>(metodo: string, caminho: string, dados?: unknown): 
   let resposta: Response
   let texto: string
   try {
-    resposta = modoDemo
-      ? (await import('./apiDemo')).responderDemo(metodo, caminho, empresaId, dados)
-      : await fetch(`${API_URL}${caminho}`, {
+    resposta = await fetch(`${API_URL}${caminho}`, {
       method: metodo,
       headers,
       body: dados === undefined ? undefined : JSON.stringify(dados),

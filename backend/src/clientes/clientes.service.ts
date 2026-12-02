@@ -17,7 +17,7 @@ export class ClientesService {
 
     return this.prisma.cliente.create({
       data: {
-        nome: dto.nome.trim(),
+        nome: dto.nome,
         telefone: dto.telefone,
         empresaId,
       },
@@ -28,7 +28,8 @@ export class ClientesService {
     await this.empresas.validarEmpresaAtiva(empresaId);
 
     const termo = busca?.trim();
-    const apenasDigitos = termo ? termo.replace(/\D/g, '') : '';
+    // "Ana 2" é um nome: só procura no telefone quando o termo não tem letras.
+    const digitos = termo && !/\p{L}/u.test(termo) ? termo.replace(/\D/g, '') : '';
 
     return this.prisma.cliente.findMany({
       where: {
@@ -37,7 +38,7 @@ export class ClientesService {
           ? {
               OR: [
                 { nome: { contains: termo } },
-                { telefone: { contains: apenasDigitos || termo } },
+                ...(digitos ? [{ telefone: { contains: digitos } }] : []),
               ],
             }
           : {}),
@@ -66,7 +67,7 @@ export class ClientesService {
 
     return this.prisma.cliente.update({
       data: {
-        ...(clienteData.nome !== undefined ? { nome: clienteData.nome.trim() } : {}),
+        ...(clienteData.nome !== undefined ? { nome: clienteData.nome } : {}),
         ...(clienteData.telefone !== undefined ? { telefone: clienteData.telefone } : {}),
       },
       where: {

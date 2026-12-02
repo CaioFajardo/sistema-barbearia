@@ -140,7 +140,7 @@ export default function EmpresasPage() {
           <form onSubmit={cadastrar} className="cartao space-y-4">
             <label className="block">
               <span className="rotulo">Nome</span>
-              <input className="campo" required value={form.nome} onChange={alterar('nome')} />
+              <input className="campo" required maxLength={191} value={form.nome} onChange={alterar('nome')} />
             </label>
             <label className="block">
               <span className="rotulo">CNPJ</span>
@@ -155,7 +155,7 @@ export default function EmpresasPage() {
             </label>
             <label className="block">
               <span className="rotulo">Telefone (opcional)</span>
-              <input className="campo" type="tel" value={form.telefone} onChange={alterar('telefone')} />
+              <input className="campo" type="tel" maxLength={191} value={form.telefone} onChange={alterar('telefone')} />
             </label>
 
             {erroForm && (

@@ -17,6 +17,8 @@ describe('Dashboard operacional', () => {
     agendamento: { findMany: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
   };
   const empresas = { validarEmpresaAtiva: vi.fn() };
+  const jaComecou = new Date('2020-01-01T12:00:00Z');
+  const aindaNaoComecou = new Date('2999-01-01T12:00:00Z');
   const service = new DashboardService(
     banco as unknown as PrismaService,
     empresas as unknown as EmpresasService,
@@ -53,7 +55,7 @@ describe('Dashboard operacional', () => {
               gte: new Date('2026-11-29T03:00:00Z'),
               lt: new Date('2026-11-30T03:00:00Z'),
             },
-            AND: [{ inicio: { lt: new Date('2026-11-29T15:00:00Z') } }],
+            AND: [{ fim: { lt: new Date('2026-11-29T15:00:00Z') } }],
           },
         }),
       );
@@ -99,12 +101,13 @@ describe('Dashboard operacional', () => {
       banco.agendamento.findFirst.mockResolvedValue({
         id: 3,
         status: 'AGENDADO',
+        inicio: jaComecou,
       });
       banco.agendamento.updateMany.mockResolvedValue({ count: 1 });
       const motivoCancelamento = status === 'CANCELADO' ? 'Cliente solicitou' : undefined;
       await service.atualizarStatus(7, 3, { status, motivoCancelamento });
       expect(banco.agendamento.updateMany).toHaveBeenCalledWith({
-        where: { id: 3, empresaId: 7, status: 'AGENDADO' },
+        where: { id: 3, empresaId: 7, status: 'AGENDADO', inicio: jaComecou },
         data: { status, motivoCancelamento: motivoCancelamento ?? null },
       });
     },
@@ -132,10 +135,40 @@ describe('Dashboard operacional', () => {
     expect(banco.agendamento.updateMany).not.toHaveBeenCalled();
   });
 
+  it.each(['CONCLUIDO', 'FALTOU'] as const)(
+    'impede marcar %s antes do início',
+    async (status) => {
+      banco.agendamento.findFirst.mockResolvedValue({
+        id: 3,
+        status: 'AGENDADO',
+        inicio: aindaNaoComecou,
+      });
+      await expect(
+        service.atualizarStatus(7, 3, { status }),
+      ).rejects.toThrow(ConflictException);
+      expect(banco.agendamento.updateMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('permite cancelar antes do início', async () => {
+    banco.agendamento.findFirst.mockResolvedValue({
+      id: 3,
+      status: 'AGENDADO',
+      inicio: aindaNaoComecou,
+    });
+    banco.agendamento.updateMany.mockResolvedValue({ count: 1 });
+    await service.atualizarStatus(7, 3, {
+      status: 'CANCELADO',
+      motivoCancelamento: 'Cliente solicitou',
+    });
+    expect(banco.agendamento.updateMany).toHaveBeenCalled();
+  });
+
   it('somente uma de duas finalizações concorrentes tem sucesso', async () => {
     banco.agendamento.findFirst.mockResolvedValue({
       id: 3,
       status: 'AGENDADO',
+      inicio: jaComecou,
     });
     banco.agendamento.updateMany
       .mockResolvedValueOnce({ count: 1 })

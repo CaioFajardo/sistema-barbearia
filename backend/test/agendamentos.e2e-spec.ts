@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import type { App } from 'supertest/types';
+import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -94,11 +94,16 @@ describe('Novo agendamento (e2e)', () => {
     }
   });
 
-  it('aceita um único serviço e usa o preço e a duração cadastrados', async () => {
+  it('soma preço e duração dos serviços escolhidos, sem repetir', async () => {
     const dados = await criarEmpresa();
     const varios = [...dados.servicoIds, dados.barbaId];
-    await consultar(dados, varios).expect(400);
-    await confirmar({ ...dados, servicoIds: varios }, '09:00').expect(400);
+    const cotacao = await consultar(dados, varios).expect(200);
+    expect(cotacao.body).toMatchObject({ precoTotal: 40.1, duracaoTotal: 65 });
+    const dupla = await confirmar({ ...dados, servicoIds: varios }, '08:00').expect(201);
+    expect(dupla.body).toMatchObject({ precoTotal: 40.1, duracaoTotal: 65, fim: horario('09:05') });
+    expect(dupla.body.servicos.map((s: { precoCobrado: number }) => s.precoCobrado).sort()).toEqual([10.2, 29.9]);
+    await consultar(dados, []).expect(400);
+    await confirmar({ ...dados, servicoIds: [dados.barbaId, dados.barbaId] }, '12:00').expect(400);
 
     const barba = await consultar(dados, [dados.barbaId]).expect(200);
     expect(barba.body).toMatchObject({ precoTotal: 10.2, duracaoTotal: 25 });
@@ -111,7 +116,7 @@ describe('Novo agendamento (e2e)', () => {
     });
   });
 
-  it('libera o próximo horário um minuto após o fim do atendimento', async () => {
+  it('libera o próximo horário assim que o atendimento termina', async () => {
     const dados = await criarEmpresa();
     const cotacao = await consultar(dados).expect(200);
     expect(cotacao.body).toMatchObject({ precoTotal: 29.9, duracaoTotal: 40 });
@@ -126,13 +131,13 @@ describe('Novo agendamento (e2e)', () => {
 
     const { body } = await consultar(dados).expect(200);
     const horarios = body.horarios.map(({ inicio }: { inicio: string }) => inicio);
-    expect(horarios).toContain(horario('12:19'));
-    expect(horarios.some((inicio: string) => inicio >= horario('12:20') && inicio < horario('13:41'))).toBe(false);
-    expect(horarios).toContain(horario('13:45'));
-    await confirmar(dados, '12:20').expect(409);
-    await confirmar(dados, '13:40').expect(409);
-    await confirmar(dados, '12:19').expect(201);
-    await confirmar(dados, '13:41').expect(201);
+    expect(horarios).toContain(horario('12:20'));
+    expect(horarios.some((inicio: string) => inicio > horario('12:20') && inicio < horario('13:40'))).toBe(false);
+    expect(horarios).toContain(horario('13:40'));
+    await confirmar(dados, '12:25').expect(409);
+    await confirmar(dados, '13:35').expect(409);
+    await confirmar(dados, '12:20').expect(201);
+    await confirmar(dados, '13:40').expect(201);
 
     await prisma.agendamento.update({ where: { id: reserva.body.id }, data: { status: 'CANCELADO' } });
     const agendaAtual = await consultar(dados).expect(200);
@@ -216,6 +221,21 @@ describe('Novo agendamento (e2e)', () => {
       select: { id: true, clienteId: true },
     });
     expect(reservas).toEqual([{ id: vencedora?.body.id, clienteId: vencedora?.body.clienteId }]);
+  });
+
+  it('sem profissional na consulta, indica quem está livre em cada horário', async () => {
+    const dados = await criarEmpresa();
+    const outro = await prisma.profissional.create({
+      data: { empresaId: dados.empresaId, nome: 'Zeca' },
+    });
+    await confirmar(dados, '10:00').expect(201);
+    const query = new URLSearchParams({ data: diaUtil, servicoIds: String(dados.servicoIds[0]) });
+    const { body } = await request(app.getHttpServer())
+      .get(`/agendamentos/disponibilidade?${query}`)
+      .set('x-empresa-id', String(dados.empresaId))
+      .expect(200);
+    expect(body.horarios).toContainEqual({ inicio: horario('09:00'), fim: horario('09:40'), profissionalId: dados.profissionalId });
+    expect(body.horarios).toContainEqual({ inicio: horario('10:00'), fim: horario('10:40'), profissionalId: outro.id });
   });
 
   it('isola clientes, profissionais, serviços e reservas por empresa ativa', async () => {

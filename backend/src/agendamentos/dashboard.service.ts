@@ -1,4 +1,3 @@
-// Responsável: Pessoa 2 (Dashboard).
 import {
   BadRequestException,
   ConflictException,
@@ -54,7 +53,7 @@ export class DashboardService {
     if (query.data) where.inicio = intervaloDoDia(query.data);
     // Atrasados são um subconjunto dos pendentes, calculado sem mudar o status.
     if (filtro === 'atrasados') {
-      where.AND = [{ inicio: { lt: new Date() } }];
+      where.AND = [{ fim: { lt: new Date() } }];
     }
     return this.prisma.agendamento.findMany({
       where,
@@ -81,11 +80,17 @@ export class DashboardService {
       throw new NotFoundException('Agendamento não encontrado nesta empresa');
     if (existente.status !== 'AGENDADO')
       throw new ConflictException('Este agendamento já foi finalizado');
+    // Cancelar vale a qualquer momento; concluir ou marcar falta, só depois do início.
+    if (dto.status !== 'CANCELADO' && existente.inicio > new Date())
+      throw new ConflictException(
+        'O horário ainda não começou. Antes dele, só é possível cancelar.',
+      );
 
     // A condição é conferida pelo banco no mesmo comando que altera o registro.
-    // Duas requisições concorrentes não conseguem finalizar o mesmo agendamento.
+    // Duas requisições concorrentes não conseguem finalizar o mesmo agendamento,
+    // nem finalizar um que acabou de ser remarcado para outro horário.
     const resultado = await this.prisma.agendamento.updateMany({
-      where: { id, empresaId, status: 'AGENDADO' },
+      where: { id, empresaId, status: 'AGENDADO', inicio: existente.inicio },
       data: { status: dto.status, motivoCancelamento: dto.status === 'CANCELADO' ? motivo : null },
     });
     if (resultado.count !== 1)

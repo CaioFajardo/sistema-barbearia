@@ -1,26 +1,24 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsInt, Matches, Max, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { DiaQueryDto } from './dia-query.dto.js';
 
 const MAIOR_ID = 2_147_483_647;
 
-export class AgendaQueryDto {
+export class AgendaQueryDto extends DiaQueryDto {
+  /** Sem profissional, a consulta considera todos os ativos. */
+  @IsOptional()
   @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(MAIOR_ID)
-  profissionalId: number;
-
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: 'data deve estar no formato AAAA-MM-DD',
-  })
-  @IsDateString({ strict: true }, { message: 'Informe uma data válida.' })
-  data: string;
+  @IsInt({ message: 'Selecione um profissional.' })
+  @Min(1, { message: 'Selecione um profissional.' })
+  @Max(MAIOR_ID, { message: 'Selecione um profissional.' })
+  profissionalId?: number;
 
   @Type(() => Number)
   @Transform(({ value }) => (typeof value === 'number' ? [value] : value))
   @IsArray()
   @ArrayMinSize(1, { message: 'Selecione um serviço.' })
-  @ArrayMaxSize(1, { message: 'Selecione apenas um serviço.' })
+  @ArrayMaxSize(10, { message: 'Selecione no máximo 10 serviços.' })
+  @ArrayUnique({ message: 'Não repita o mesmo serviço.' })
   @IsInt({ each: true })
   @Min(1, { each: true })
   @Max(MAIOR_ID, { each: true })

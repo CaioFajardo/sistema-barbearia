@@ -5,12 +5,14 @@ import SeletorCliente from '../components/SeletorCliente'
 import { useEmpresa } from '../contexts/EmpresaContext'
 import { api, ApiError, mensagemDeErro } from '../services/api'
 import type { Agendamento, Cliente, Profissional, Servico } from '../types'
-import { formatarMoeda } from '../utils/formatos'
+import { dataBR, dataISO, formatarMoeda, mascararData } from '../utils/formatos'
+import { useFormularioPendente } from '../utils/formularioPendente'
 
 interface Disponibilidade {
   precoTotal: number
   duracaoTotal: number
-  horarios: { inicio: string; fim: string }[]
+  /** `profissionalId` só vem quando a consulta é com qualquer profissional. */
+  horarios: { inicio: string; fim: string; profissionalId?: number }[]
 }
 
 interface Cadastros {
@@ -21,6 +23,9 @@ interface Cadastros {
 
 type Consulta = { dados: Disponibilidade; erro?: never } | { dados?: never; erro: string }
 
+/** Valor do campo "Profissional" quando tanto faz quem atende. */
+const QUALQUER = 'qualquer'
+
 const fuso = 'America/Sao_Paulo'
 const dataLocal = new Intl.DateTimeFormat('sv-SE', { timeZone: fuso })
 const horaLocal = new Intl.DateTimeFormat('pt-BR', { timeZone: fuso, timeStyle: 'short' })
@@ -29,20 +34,6 @@ const dataHoraLocal = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
   timeStyle: 'short',
 })
-
-function dataBrasileira(dataIso: string) {
-  return dataIso.split('-').reverse().join('/')
-}
-
-function dataDaConsulta(dataBrasileira: string) {
-  const formato = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataBrasileira)
-  if (!formato) return ''
-
-  const [, dia, mes, ano] = formato
-  const iso = `${ano}-${mes}-${dia}`
-  const data = new Date(`${iso}T00:00:00Z`)
-  return Number.isFinite(data.getTime()) && data.toISOString().slice(0, 10) === iso ? iso : ''
-}
 
 export default function AgendamentosPage() {
   const { empresa } = useEmpresa()
@@ -56,26 +47,34 @@ function FormularioAgendamento() {
   const [clienteId, setClienteId] = useState('')
   const [novoCliente, setNovoCliente] = useState(false)
   const [profissionalId, setProfissionalId] = useState('')
-  const [servicoId, setServicoId] = useState<number>()
+  const [servicoIds, setServicoIds] = useState<number[]>([])
   const [hoje] = useState(() => dataLocal.format(new Date()))
-  const [dataDigitada, setDataDigitada] = useState(() => dataBrasileira(hoje))
+  const [dataDigitada, setDataDigitada] = useState(() => dataBR(hoje))
   const [inicio, setInicio] = useState('')
   const [versaoConsulta, setVersaoConsulta] = useState(0)
   const [resultado, setResultado] = useState<{ chave: string; consulta: Consulta }>()
   const [confirmando, setConfirmando] = useState(false)
   const [erroConfirmacao, setErroConfirmacao] = useState('')
   const [confirmado, setConfirmado] = useState<Agendamento>()
+  const [alterado, setAlterado] = useState(false)
+  useFormularioPendente(alterado)
 
-  const data = dataDaConsulta(dataDigitada)
+  const data = dataISO(dataDigitada)
   const erroData = data && data < hoje
     ? 'Escolha a data de hoje ou uma data futura.'
     : dataDigitada.length === 10 && !data ? 'Informe uma data válida.' : ''
-  const consultaUrl = profissionalId && servicoId && data && !erroData
-    ? `/agendamentos/disponibilidade?${new URLSearchParams({ profissionalId, data, servicoIds: String(servicoId) })}`
+  const consultaUrl = profissionalId && servicoIds.length && data && !erroData
+    ? `/agendamentos/disponibilidade?${new URLSearchParams([
+        ...(profissionalId === QUALQUER ? [] : [['profissionalId', profissionalId]]),
+        ['data', data],
+        ...servicoIds.map((id) => ['servicoIds', String(id)]),
+      ])}`
     : ''
   const chave = `${consultaUrl}#${versaoConsulta}`
   const consulta = resultado?.chave === chave && consultaUrl ? resultado.consulta : undefined
-  const horarioValido = consulta?.dados?.horarios.some((horario) => horario.inicio === inicio)
+  const horarioEscolhido = consulta?.dados?.horarios.find((horario) => horario.inicio === inicio)
+  const horarioValido = Boolean(horarioEscolhido)
+  const nomeDe = (id?: number) => cadastros?.profissionais.find((p) => p.id === id)?.nome
 
   useEffect(() => {
     let atual = true
@@ -105,9 +104,7 @@ function FormularioAgendamento() {
   }, [consultaUrl, chave])
 
   function alterarData(valor: string) {
-    const digitos = valor.replace(/\D/g, '').slice(0, 8)
-    const partes = [digitos.slice(0, 2), digitos.slice(2, 4), digitos.slice(4)]
-    setDataDigitada(partes.filter(Boolean).join('/'))
+    setDataDigitada(mascararData(valor))
     setErroConfirmacao('')
     setVersaoConsulta((versao) => versao + 1)
   }
@@ -123,11 +120,12 @@ function FormularioAgendamento() {
       clientes: [...atuais.clientes, cliente].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
     })
     setClienteId(String(cliente.id))
+    setAlterado(true)
   }
 
   async function confirmar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    if (confirmando || !clienteId || !servicoId || !horarioValido) return
+    if (confirmando || !clienteId || !servicoIds.length || !horarioValido) return
 
     setConfirmando(true)
     setErroConfirmacao('')
@@ -135,16 +133,18 @@ function FormularioAgendamento() {
     try {
       const reserva = await api.post<Agendamento>('/agendamentos', {
         clienteId: Number(clienteId),
-        profissionalId: Number(profissionalId),
-        servicoIds: [servicoId],
+        profissionalId: horarioEscolhido?.profissionalId ?? Number(profissionalId),
+        servicoIds,
         inicio,
       })
       setConfirmado(reserva)
+      setAlterado(false)
       setClienteId('')
       atualizarAgenda()
     } catch (erro) {
       setErroConfirmacao(mensagemDeErro(erro))
-      if (erro instanceof ApiError && erro.status === 409) atualizarAgenda()
+      // 409: o horário foi ocupado. 400: pode ter vencido enquanto a tela estava aberta.
+      if (erro instanceof ApiError && (erro.status === 409 || erro.status === 400)) atualizarAgenda()
     } finally {
       setConfirmando(false)
     }
@@ -172,10 +172,11 @@ function FormularioAgendamento() {
       {!cadastros && !erroCadastros && <p role="status">Carregando cadastros…</p>}
 
       {cadastros && (
-        <form onSubmit={confirmar} className="cartao space-y-5">
+        <form onSubmit={confirmar} onChange={() => setAlterado(true)} className="cartao space-y-5">
           <fieldset disabled={confirmando} className="space-y-5">
             <SeletorCliente clientes={cadastros.clientes} clienteId={clienteId}
               onSelecionar={(id) => {
+                if (id) setAlterado(true)
                 setClienteId(id)
                 setErroConfirmacao('')
               }}
@@ -190,6 +191,7 @@ function FormularioAgendamento() {
                   setVersaoConsulta((versao) => versao + 1)
                 }}>
                   <option value="">{cadastros.profissionais.length ? 'Selecione um profissional' : 'Nenhum profissional ativo'}</option>
+                  {cadastros.profissionais.length > 0 && <option value={QUALQUER}>Qualquer profissional</option>}
                   {cadastros.profissionais.map((profissional) => (
                     <option key={profissional.id} value={profissional.id}>{profissional.nome}</option>
                   ))}
@@ -217,7 +219,7 @@ function FormularioAgendamento() {
                         e.preventDefault()
                         e.currentTarget.showPicker()
                       }}
-                      onChange={(e) => alterarData(dataBrasileira(e.target.value))} />
+                      onChange={(e) => alterarData(dataBR(e.target.value))} />
                   </div>
                 </div>
                 {erroData && <p id="erro-data-agendamento" className="mt-1 text-sm text-red-700">{erroData}</p>}
@@ -225,15 +227,16 @@ function FormularioAgendamento() {
             </div>
 
             <fieldset>
-              <legend className="rotulo">Serviço</legend>
+              <legend className="rotulo">Serviços (um ou mais)</legend>
               {cadastros.servicos.length === 0 && <p className="text-sm text-slate-600">Nenhum serviço ativo.</p>}
               <div className="grid gap-2 sm:grid-cols-2">
                 {cadastros.servicos.map((servico) => (
                   <label key={servico.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm">
-                    <input className="mt-0.5" type="radio" name="servico" checked={servicoId === servico.id}
-                      onChange={() => {
+                    <input className="mt-0.5" type="checkbox" checked={servicoIds.includes(servico.id)}
+                      onChange={(e) => {
+                        const marcado = e.target.checked
                         setErroConfirmacao('')
-                        setServicoId(servico.id)
+                        setServicoIds((ids) => marcado ? [...ids, servico.id] : ids.filter((id) => id !== servico.id))
                         setVersaoConsulta((versao) => versao + 1)
                       }} />
                     <span>{servico.nome}<span className="block text-slate-500">{formatarMoeda(servico.preco)} · {servico.duracaoMin} min</span></span>
@@ -251,13 +254,16 @@ function FormularioAgendamento() {
                 }}>
                 <option value="">Selecione um horário</option>
                 {consulta?.dados?.horarios.map((horario) => (
-                  <option key={horario.inicio} value={horario.inicio}>{horaLocal.format(new Date(horario.inicio))}</option>
+                  <option key={horario.inicio} value={horario.inicio}>
+                    {horaLocal.format(new Date(horario.inicio))}
+                    {horario.profissionalId !== undefined && ` · ${nomeDe(horario.profissionalId) ?? 'profissional'}`}
+                  </option>
                 ))}
               </select>
               <p className="mt-2 text-sm text-slate-600">Segunda a sexta, das 8h às 18h. Sábado, das 8h às 12h. Domingo fechado.</p>
-              {!consultaUrl && <p className="mt-2 text-sm text-slate-600">Selecione profissional, data e serviço.</p>}
+              {!consultaUrl && <p className="mt-2 text-sm text-slate-600">Selecione profissional, data e serviços.</p>}
               {consultaUrl && !consulta && <p role="status" className="mt-2 text-sm">Consultando horários…</p>}
-              {consulta?.dados?.horarios.length === 0 && <p role="status" className="mt-2 text-sm">Não há horários livres para esta data e este serviço.</p>}
+              {consulta?.dados?.horarios.length === 0 && <p role="status" className="mt-2 text-sm">Não há horários livres para esta data com os serviços escolhidos.</p>}
               {consulta?.erro && (
                 <div className="alerta-erro mt-2">
                   <p role="alert">{consulta.erro}</p>

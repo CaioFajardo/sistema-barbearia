@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { RotaProtegida } from './contexts/EmpresaContext'
+import AgendaPage from './pages/AgendaPage'
 import AgendamentosPage from './pages/AgendamentosPage'
 import ClientesPage from './pages/ClientesPage'
 import DashboardPage from './pages/DashboardPage'
@@ -8,7 +9,7 @@ import EmpresasPage from './pages/EmpresasPage'
 import ProfissionaisPage from './pages/ProfissionaisPage'
 import ServicosPage from './pages/ServicosPage'
 
-// Rotas globais: já estão completas. Cada integrante edita apenas a própria página.
+// O "?" torna o "/novo" opcional na mesma rota: a tela não é recriada ao abrir o formulário.
 export default function App() {
   return (
     <Routes>
@@ -17,10 +18,11 @@ export default function App() {
       <Route element={<RotaProtegida />}>
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/agendamentos" element={<AgendamentosPage />} />
-          <Route path="/clientes" element={<ClientesPage />} />
-          <Route path="/profissionais" element={<ProfissionaisPage />} />
-          <Route path="/servicos" element={<ServicosPage />} />
+          <Route path="/agendamentos" element={<AgendaPage />} />
+          <Route path="/agendamentos/novo" element={<AgendamentosPage />} />
+          <Route path="/clientes/novo?" element={<ClientesPage />} />
+          <Route path="/profissionais/novo?" element={<ProfissionaisPage />} />
+          <Route path="/servicos/novo?" element={<ServicosPage />} />
         </Route>
       </Route>
 

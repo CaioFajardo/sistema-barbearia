@@ -1,4 +1,3 @@
-// Responsável: Pessoa 5
 import TelaDeCadastro from '../components/cadastros/TelaDeCadastro'
 import type { Profissional } from '../types'
 
