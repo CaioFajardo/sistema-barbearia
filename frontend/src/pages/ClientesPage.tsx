@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import ControlesPaginacao from '../components/ControlesPaginacao'
 import ModalNovoCliente, { formatarTelefone } from '../components/ModalNovoCliente'
+import { usePaginacao } from '../hooks/usePaginacao'
 import { api, mensagemDeErro } from '../services/api'
 import type { Cliente } from '../types'
 
@@ -16,6 +18,7 @@ export default function ClientesPage() {
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState<string | null>(null)
   const [avisoAcao, setAvisoAcao] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
+  const { dados, visiveis, mudarPagina } = usePaginacao(clientes)
 
   const navigate = useNavigate()
   const modalNovoAberto = useLocation().pathname.endsWith('/novo')
@@ -27,6 +30,11 @@ export default function ClientesPage() {
   const [erroEdicao, setErroEdicao] = useState<string | null>(null)
 
   const ultimaConsulta = useRef(0)
+
+  function alterarBusca(termo: string) {
+    setBusca(termo)
+    mudarPagina(0)
+  }
 
   const carregarClientes = useCallback(async (termoBusca: string) => {
     const consulta = ++ultimaConsulta.current
@@ -149,14 +157,14 @@ export default function ClientesPage() {
             id="busca-cliente"
             type="text"
             value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+            onChange={(e) => alterarBusca(e.target.value)}
             placeholder="Digite parte do nome ou dos números do telefone..."
             className="w-full border border-campo-borda px-3 py-2 text-sm text-tinta focus:border-acao-escura focus:outline-none"
           />
           {busca && (
             <button
               type="button"
-              onClick={() => setBusca('')}
+              onClick={() => alterarBusca('')}
               className="border border-campo-borda px-3 py-2 text-sm font-medium text-texto hover:bg-suave"
             >
               Limpar
@@ -211,7 +219,7 @@ export default function ClientesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-linha">
-                {clientes.map((cliente) => (
+                {visiveis.map((cliente) => (
                   <tr key={cliente.id} className="hover:bg-suave">
                     <td className="px-4 py-3 font-medium text-tinta">{cliente.nome}</td>
                     <td className="px-4 py-3 text-texto">
@@ -243,6 +251,12 @@ export default function ClientesPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {!carregando && !erroLista && (
+          <ControlesPaginacao
+            dados={dados} aoMudar={mudarPagina} rotulo="Paginação de clientes"
+            className="border-t border-linha px-4 py-3"
+          />
         )}
       </div>
 

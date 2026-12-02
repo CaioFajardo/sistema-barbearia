@@ -1,10 +1,12 @@
 import { ArrowRight, CalendarClock, ChevronDown, CircleAlert, Plus, RefreshCw, Scissors } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import ControlesPaginacao from '../components/ControlesPaginacao'
 import Disponibilidade from '../components/dashboard/Disponibilidade'
 import ModalFinalizar, { type Acao } from '../components/dashboard/ModalFinalizar'
 import ModalRemarcar from '../components/dashboard/ModalRemarcar'
 import { useEmpresa } from '../contexts/EmpresaContext'
+import { paginar } from '../hooks/usePaginacao'
 import { api, CHAVE_EMPRESA_ID, mensagemDeErro } from '../services/api'
 import type { Agendamento } from '../types'
 import { dataBR, diaEm, formatarHora, formatarMoeda } from '../utils/formatos'
@@ -162,11 +164,7 @@ function Painel({
       listas[destino].push(item)
     }
   }
-  const lista = listas[fila]
-  const totalPaginas = Math.max(1, Math.ceil(lista.length / porPagina))
-  const paginaAtual = Math.min(pagina, totalPaginas - 1)
-  const inicioPagina = paginaAtual * porPagina
-  const visiveis = lista.slice(inicioPagina, inicioPagina + porPagina)
+  const { dados, visiveis } = paginar(listas[fila], pagina, porPagina)
 
   return (
     <>
@@ -230,29 +228,7 @@ function Painel({
           >
             {fila === 'futuros' ? 'Voltar para hoje' : 'Ver próximos dias'}
           </button>
-          {totalPaginas > 1 && (
-            <div role="group" aria-label="Paginação da fila" className="flex flex-wrap items-center gap-2">
-              <span role="status" className="mr-1 text-sm text-texto-secundario">
-                {inicioPagina + 1}–{inicioPagina + visiveis.length} de {lista.length}
-              </span>
-              <button
-                type="button"
-                className="btn-secundario"
-                disabled={paginaAtual === 0}
-                onClick={() => aoMudarPagina(paginaAtual - 1)}
-              >
-                Anterior
-              </button>
-              <button
-                type="button"
-                className="btn-secundario"
-                disabled={paginaAtual + 1 === totalPaginas}
-                onClick={() => aoMudarPagina(paginaAtual + 1)}
-              >
-                Próxima
-              </button>
-            </div>
-          )}
+          <ControlesPaginacao dados={dados} aoMudar={aoMudarPagina} rotulo="Paginação da fila" />
         </footer>
       </section>
 

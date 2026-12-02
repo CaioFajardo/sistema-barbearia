@@ -1,7 +1,9 @@
 import { Pencil, Plus, Power, PowerOff } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { usePaginacao } from '../../hooks/usePaginacao'
 import { api, mensagemDeErro } from '../../services/api'
+import ControlesPaginacao from '../ControlesPaginacao'
 import ModalDeCadastro, { type CampoDoFormulario } from './ModalDeCadastro'
 
 interface Registro {
@@ -96,7 +98,8 @@ export default function TelaDeCadastro<T extends Registro>({
   }
 
   const filtroAtual = FILTROS.find((f) => f.id === filtro)!
-  const visiveis = registros?.filter(filtroAtual.aceita) ?? []
+  const filtrados = registros?.filter(filtroAtual.aceita) ?? []
+  const { dados, visiveis, mudarPagina } = usePaginacao(filtrados)
 
   return (
     <section>
@@ -114,7 +117,10 @@ export default function TelaDeCadastro<T extends Registro>({
             type="button"
             aria-pressed={filtro === id}
             className={filtro === id ? 'btn-primario' : 'btn-secundario'}
-            onClick={() => setFiltro(id)}
+            onClick={() => {
+              setFiltro(id)
+              mudarPagina(0)
+            }}
           >
             {texto}
             {registros && ` (${registros.filter(aceita).length})`}
@@ -207,6 +213,7 @@ export default function TelaDeCadastro<T extends Registro>({
           </table>
         </div>
       )}
+      <ControlesPaginacao dados={dados} aoMudar={mudarPagina} rotulo={`Paginação de ${titulo.toLocaleLowerCase('pt-BR')}`} className="mt-3" />
 
       {noFormulario !== undefined && (
         <ModalDeCadastro

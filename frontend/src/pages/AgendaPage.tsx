@@ -3,7 +3,9 @@ import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import CartaoAgendamento from '../components/CartaoAgendamento'
+import ControlesPaginacao from '../components/ControlesPaginacao'
 import { useEmpresa } from '../contexts/EmpresaContext'
+import { usePaginacao } from '../hooks/usePaginacao'
 import { api, mensagemDeErro } from '../services/api'
 import type { Agendamento } from '../types'
 import { dataBR, dataISO, diaEm, mascararData } from '../utils/formatos'
@@ -79,6 +81,7 @@ function Agenda() {
 function AgendaDoDia({ data, aoRepetir }: { data: string; aoRepetir: () => void }) {
   const [resultado, setResultado] = useState<{ itens: Agendamento[]; consultadoEm: number }>()
   const [erro, setErro] = useState('')
+  const { dados, visiveis, mudarPagina } = usePaginacao(resultado?.itens ?? [])
 
   useEffect(() => {
     let atual = true
@@ -116,11 +119,12 @@ function AgendaDoDia({ data, aoRepetir }: { data: string; aoRepetir: () => void 
       </p>
       {itens.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-3">
-          {itens.map((item) => (
+          {visiveis.map((item) => (
             <CartaoAgendamento key={item.id} agendamento={item} situacao={situacaoDe(item, consultadoEm)} />
           ))}
         </div>
       )}
+      <ControlesPaginacao dados={dados} aoMudar={mudarPagina} rotulo="Paginação da agenda" />
     </div>
   )
 }

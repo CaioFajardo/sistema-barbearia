@@ -1,8 +1,10 @@
 import { ArrowRight, Plus, Scissors, Search, Store } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import ControlesPaginacao from '../components/ControlesPaginacao'
 import { formatarTelefone } from '../components/ModalNovoCliente'
 import { useEmpresa } from '../contexts/EmpresaContext'
+import { usePaginacao } from '../hooks/usePaginacao'
 import { api, avisoDeConexao, mensagemDeErro } from '../services/api'
 import type { Empresa } from '../types'
 
@@ -92,6 +94,7 @@ export default function EmpresasPage() {
     normalizarBusca(empresa.nome).includes(termo) ||
     (cnpjBuscado && empresa.cnpj.toLowerCase().replace(/[./-]/g, '').includes(cnpjBuscado)),
   )
+  const { dados, visiveis, mudarPagina } = usePaginacao(resultados)
 
   return (
     <div className="min-h-screen bg-suave">
@@ -124,7 +127,10 @@ export default function EmpresasPage() {
                   type="search"
                   placeholder="Buscar por nome ou CNPJ"
                   value={busca}
-                  onChange={(evento) => setBusca(evento.target.value)}
+                  onChange={(evento) => {
+                    setBusca(evento.target.value)
+                    mudarPagina(0)
+                  }}
                 />
               </label>
             </div>
@@ -144,7 +150,7 @@ export default function EmpresasPage() {
               </p>
             ) : (
               <ul className="divide-y divide-linha">
-                {resultados.map((empresa) => (
+                {visiveis.map((empresa) => (
                   <li key={empresa.id} className="last:[&>button]:rounded-b-xl">
                     <button
                       type="button"
@@ -175,6 +181,12 @@ export default function EmpresasPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {!carregando && !erroLista && (
+              <ControlesPaginacao
+                dados={dados} aoMudar={mudarPagina} rotulo="Paginação de barbearias"
+                className="border-t border-linha px-4 py-3"
+              />
             )}
           </section>
 
