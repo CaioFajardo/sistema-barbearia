@@ -143,7 +143,8 @@ function FormularioAgendamento() {
       atualizarAgenda()
     } catch (erro) {
       setErroConfirmacao(mensagemDeErro(erro))
-      if (erro instanceof ApiError && erro.status === 409) atualizarAgenda()
+      // 409: o horário foi ocupado. 400: pode ter vencido enquanto a tela estava aberta.
+      if (erro instanceof ApiError && (erro.status === 409 || erro.status === 400)) atualizarAgenda()
     } finally {
       setConfirmando(false)
     }

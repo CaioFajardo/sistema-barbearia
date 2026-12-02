@@ -119,8 +119,8 @@ export default function ModalRemarcar({
     } catch (falha) {
       if (!ativo.current) return
       setErro(mensagemDeErro(falha))
-      // Horário ocupado nesse meio tempo: consulta de novo.
-      if (falha instanceof ApiError && falha.status === 409) {
+      // Horário ocupado (409) ou vencido (400) nesse meio tempo: consulta de novo.
+      if (falha instanceof ApiError && (falha.status === 409 || falha.status === 400)) {
         setInicio('')
         setVersao((v) => v + 1)
       }

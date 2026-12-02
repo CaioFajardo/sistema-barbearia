@@ -24,6 +24,12 @@ describe('Validação dos cadastros', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
+  it.each(['nome', 'telefone'])('recusa %s de empresa maior que a coluna do banco', async (campo) => {
+    await expect(
+      validar(UpdateEmpresaDto, { [campo]: 'a'.repeat(192) }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
   it.each([
     [UpdateClienteDto, { nome: null }],
     [UpdateClienteDto, { telefone: null }],

@@ -1,8 +1,8 @@
 import { Transform } from 'class-transformer'
-import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator'
+import { IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator'
 
 const normalizarCnpj = ({ value }: { value: unknown }) => {
-    return typeof value === 'string' ? value.replace(/[.\/-]/g, '').toUpperCase() : value
+    return typeof value === 'string' ? value.replace(/[./-]/g, '').toUpperCase() : value
 }
 
 const aparar = ({ value }: { value: unknown }) => {
@@ -18,6 +18,7 @@ export class CreateEmpresaDto {
     @Transform(aparar)
     @IsString({ message: 'Nome deve ser um texto' })
     @IsNotEmpty({ message: 'Nome é obrigatório' })
+    @MaxLength(191, { message: 'O nome deve ter no máximo 191 caracteres' })
     nome: string;
 
     @Transform(normalizarCnpj)
@@ -29,5 +30,6 @@ export class CreateEmpresaDto {
     @Transform(apararOpcional)
     @IsOptional()
     @IsString({ message: 'Telefone deve ser um texto' })
+    @MaxLength(191, { message: 'O telefone deve ter no máximo 191 caracteres' })
     telefone?: string;
 }
