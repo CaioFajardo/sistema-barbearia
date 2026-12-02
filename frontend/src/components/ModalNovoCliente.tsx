@@ -5,7 +5,6 @@ import type { Cliente } from '../types'
 export interface ModalNovoClienteProps {
   aberto: boolean
   onFechar: () => void
-  /** Chame depois de salvar, passando o cliente devolvido pela API. */
   onClienteCriado: (cliente: Cliente) => void
 }
 
