@@ -29,7 +29,7 @@ function Agenda() {
   const recarregar = () => setVersao((v) => v + 1)
 
   return (
-    <section className="max-w-4xl space-y-4">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Agenda</h1>
         <div className="flex gap-2">
@@ -114,9 +114,13 @@ function AgendaDoDia({ data, aoRepetir }: { data: string; aoRepetir: () => void 
           ? `Nenhum agendamento em ${dataBR(data)}.`
           : `${itens.length} agendamento(s) em ${dataBR(data)}`}
       </p>
-      {itens.map((item) => (
-        <CartaoAgendamento key={item.id} agendamento={item} situacao={situacaoDe(item, consultadoEm)} />
-      ))}
+      {itens.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-3">
+          {itens.map((item) => (
+            <CartaoAgendamento key={item.id} agendamento={item} situacao={situacaoDe(item, consultadoEm)} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

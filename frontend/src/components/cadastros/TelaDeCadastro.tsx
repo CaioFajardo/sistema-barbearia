@@ -99,7 +99,7 @@ export default function TelaDeCadastro<T extends Registro>({
   const visiveis = registros?.filter(filtroAtual.aceita) ?? []
 
   return (
-    <section className="max-w-4xl">
+    <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{titulo}</h1>
         <button type="button" className="btn-primario" onClick={() => navigate(`${recurso}/novo`)}>

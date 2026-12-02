@@ -236,7 +236,7 @@ function FormularioAgendamento({ empresa }: { empresa: Empresa }) {
   }
 
   return (
-    <section className="max-w-3xl space-y-4">
+    <section className="@container space-y-4">
       <h1 className="text-2xl font-bold">Novo agendamento</h1>
 
       {confirmado && (
@@ -258,16 +258,18 @@ function FormularioAgendamento({ empresa }: { empresa: Empresa }) {
 
       {cadastros && (
         <form noValidate onSubmit={revisar} onChange={() => setAlterado(true)} className="cartao space-y-5">
-          <fieldset disabled={confirmando} className="space-y-5">
-            <SeletorCliente clientes={cadastros.clientes} clienteId={clienteId} erro={tentouRevisar ? erroCliente : ''}
-              onSelecionar={(id) => {
-                if (id) setAlterado(true)
-                setClienteId(id)
-                setErroConfirmacao('')
-              }}
-              onNovoCliente={() => setNovoCliente(true)} />
+          <fieldset disabled={confirmando} className="grid min-w-0 gap-5 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="@3xl:col-span-full">
+              <SeletorCliente clientes={cadastros.clientes} clienteId={clienteId} erro={tentouRevisar ? erroCliente : ''}
+                onSelecionar={(id) => {
+                  if (id) setAlterado(true)
+                  setClienteId(id)
+                  setErroConfirmacao('')
+                }}
+                onNovoCliente={() => setNovoCliente(true)} />
+            </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 @lg:grid-cols-2 @3xl:col-span-full">
               <div>
                 <label htmlFor="profissional" className="rotulo">Profissional</label>
                 <select required id="profissional" className="campo" value={profissionalId}
@@ -320,7 +322,7 @@ function FormularioAgendamento({ empresa }: { empresa: Empresa }) {
               </div>
             </div>
 
-            <fieldset id="servicos-agendamento">
+            <fieldset id="servicos-agendamento" className="min-w-0">
               <legend className="rotulo">Serviços (um ou mais)</legend>
               {cadastros.servicos.length === 0 ? (
                 <p className="text-sm text-texto-secundario">
@@ -329,7 +331,7 @@ function FormularioAgendamento({ empresa }: { empresa: Empresa }) {
               ) : tentouRevisar && erroServicos && (
                 <p id="ajuda-servicos-agendamento" className="mb-2 text-sm text-erro">{erroServicos}</p>
               )}
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2 @lg:grid-cols-2">
                 {cadastros.servicos.map((servico) => (
                   <label key={servico.id} className="flex cursor-pointer items-start gap-2 border border-linha p-3 text-sm">
                     <input className="mt-0.5" type="checkbox" checked={servicoIds.includes(servico.id)}
@@ -340,7 +342,7 @@ function FormularioAgendamento({ empresa }: { empresa: Empresa }) {
                         setServicoIds((ids) => marcado ? [...ids, servico.id] : ids.filter((id) => id !== servico.id))
                         atualizarAgenda()
                       }} />
-                    <span>{servico.nome}<span className="block text-texto-suave">{formatarMoeda(servico.preco)} · {servico.duracaoMin} min</span></span>
+                    <span className="min-w-0 wrap-break-word">{servico.nome}<span className="block text-texto-suave">{formatarMoeda(servico.preco)} · {servico.duracaoMin} min</span></span>
                   </label>
                 ))}
               </div>

@@ -64,7 +64,7 @@ function DashboardEmpresa({ empresaId }: { empresaId: number }) {
   }
 
   return (
-    <section className="@container mx-auto max-w-6xl space-y-5">
+    <section className="@container space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Resumo do dia</h1>
@@ -316,17 +316,24 @@ function LinhaAtendimento({
     <li>
       <details name="detalhes-atendimento" className="group">
         <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-2.5 hover:bg-suave [&::-webkit-details-marker]:hidden">
-          <span className="w-15 shrink-0 text-sm font-semibold tabular-nums">
-            <time dateTime={item.inicio}>{formatarHora(item.inicio)}</time>
+          <span className="w-15 shrink-0 self-start text-sm tabular-nums">
+            <span className="block text-xs text-texto-suave">Horário</span>
+            <time dateTime={item.inicio} className="font-semibold">{formatarHora(item.inicio)}</time>
             {mostrarData && (
               <span className="block text-xs font-normal text-texto-secundario">
                 {dataBR(diaEm(Date.parse(item.inicio)))}
               </span>
             )}
           </span>
-          <span className="grid min-w-0 flex-1 gap-x-3 @md:grid-cols-2 @md:items-center">
-            <span className="wrap-break-word text-sm font-semibold">{cliente}</span>
-            <span className="wrap-break-word text-sm text-texto-secundario">{profissional}</span>
+          <span className="grid min-w-0 flex-1 gap-x-4 gap-y-2 @md:grid-cols-2">
+            <span className="min-w-0">
+              <span className="block text-xs text-texto-suave">Cliente</span>
+              <span className="block wrap-break-word text-sm font-semibold">{cliente}</span>
+            </span>
+            <span className="min-w-0">
+              <span className="block text-xs text-texto-suave">Profissional</span>
+              <span className="block wrap-break-word text-sm text-texto">{profissional}</span>
+            </span>
           </span>
           <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-icone group-open:rotate-180" />
         </summary>

@@ -30,11 +30,20 @@ export default function CartaoAgendamento({
         situacao === 'Atrasado' ? 'border-l-4 border-l-erro' : ''
       }`}
     >
-      <div className="space-y-1">
-        <h3 className="font-semibold">{cliente?.nome ?? 'Cliente indisponível'}</h3>
+      <div className="min-w-0 flex-1 space-y-2">
+        <dl className="grid grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <dt className="text-xs text-texto-suave">Cliente</dt>
+            <dd className="wrap-break-word font-semibold">{cliente?.nome ?? 'Cliente indisponível'}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-xs text-texto-suave">Profissional</dt>
+            <dd className="wrap-break-word">{profissional?.nome ?? 'Profissional indisponível'}</dd>
+          </div>
+        </dl>
         <p className="text-sm">
-          {formatarDataHora(inicio)}–{formatarHora(fim)} ·{' '}
-          {profissional?.nome ?? 'Profissional indisponível'}
+          <span className="font-medium">Horário</span>{' '}
+          <time dateTime={inicio}>{formatarDataHora(inicio)}</time>–<time dateTime={fim}>{formatarHora(fim)}</time>
         </p>
         <p className="text-sm text-texto-secundario">
           {servicos.map((s) => s.servico?.nome ?? 'Serviço indisponível').join(', ') || 'Sem serviços'}{' '}
